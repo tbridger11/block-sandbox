@@ -2,6 +2,10 @@
 
 Describe a build to any AI and see it in 3D, in your browser. There is nothing to install, no account and no API key.
 
+<p align="center">
+  <img src="images/demo.gif" alt="Block Sandbox in use: flying past a mountain temple and a giant treehouse, turning a written idea into a cabin, materials lists, building layer by layer, the video tour, and lanterns at night" width="720">
+</p>
+
 - Walk-around 3D view with day, night and a layer-by-layer slider
 - A video tour of every build
 - Separate parts, each with its own materials list and block counts
