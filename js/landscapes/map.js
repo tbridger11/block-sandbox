@@ -7,10 +7,11 @@
 (function () {
   'use strict';
   const { clamp, noise, terrains } = BS;
-  const LETTERS = { g: 'grass', m: 'moss', f: 'forest_floor', s: 'sand', n: 'snow', r: 'stone', b: 'night_stone', v: 'gravel', d: 'dirt', p: 'path', w: 'water' };
+  const LETTERS = { g: 'grass', m: 'moss', f: 'forest_floor', s: 'sand', n: 'snow', r: 'stone', b: 'night_stone', v: 'gravel', d: 'dirt', p: 'path', i: 'ice', e: 'red_sand', t: 'red_rock', k: 'black_rock', l: 'lava', w: 'water' };
+  const ROCKS = ['night_stone', 'red_rock', 'black_rock', 'ice', 'lava']; // these also cover cliffs
   const LOW = -18, HIGH = 70, FEWEST = 3, MOST = 33, WIDEST = 256;
   // What other games call their trees.
-  const TREES = { oak: 'round', birch: 'round', dark_oak: 'round', acacia: 'round', apple: 'round', jungle: 'giant_mast', cherry_blossom: 'cherry', fir: 'spruce', mega_spruce: 'giant_spruce', redwood: 'giant_spruce' };
+  const TREES = { oak: 'round', birch: 'round', dark_oak: 'round', coconut: 'palm', maple: 'autumn', apple: 'round', jungle: 'giant_mast', cherry_blossom: 'cherry', fir: 'spruce', mega_spruce: 'giant_spruce', redwood: 'giant_spruce' };
   const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
   // Rows often come back one number short, so they are evened out to the most common length instead of being refused.
@@ -104,7 +105,7 @@
     },
     cover(x, z, { map, seed }, steep) {
       const name = LETTERS[near(map.ground, map, x, z, seed)];
-      return steep > 2 && name !== 'night_stone' ? 'stone' : name === 'water' ? 'sand' : name;
+      return steep > 2 && !ROCKS.includes(name) ? 'stone' : name === 'water' ? 'sand' : name;
     },
     woods: (x, z, { map, seed }) => Number(near(map.woods, map, x, z, seed)) / 9,
   });

@@ -61,6 +61,7 @@
     blocks: registry('block'),
     ops: registry('build step'),
     terrains: registry('landscape'),
+    packs: registry('world pack'),
     worlds: registry('ready-made world'),
     features: registry('feature'),
   };

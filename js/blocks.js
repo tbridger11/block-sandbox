@@ -130,6 +130,16 @@
   add('skin', speckle([228, 184, 148], 0.06, 109));
   add('paper_lantern', (x, y) => (y < 2 || y > 13 ? [48, 36, 34] : tint([228, 74, 50], (y % 3 === 0 ? 0.84 : 1.04) * (0.94 + hash(x, y, 110) * 0.1))));
 
+  // World packs
+  const RED = [190, 98, 56];
+  add('red_sand', speckle([204, 116, 66], 0.14, 120));
+  add('red_rock', (x, y) => tint(RED, (y % 6 === 5 ? 0.82 : 1) * (0.9 + hash(x >> 2, y, 121) * 0.18)));
+  add('black_rock', (x, y) => tint([56, 54, 62], 0.78 + hash(x >> 1, y >> 1, 122) * 0.4 + hash(x, y, 123) * 0.1));
+  add('ice', (x, y) => tint([160, 204, 240], ((x + y * 2) % 23 === 0 || (x * 2 - y + 40) % 29 === 0 ? 1.12 : 1) * (0.95 + hash(x >> 2, y >> 1, 124) * 0.07)));
+  add('lava', (x, y) => { const heat = 0.5 + 0.5 * Math.sin(x * 0.8 + Math.sin(y * 0.8) * 2.2); return tint([240, 92 + heat * 92, 28 + heat * 30], 0.86 + hash(x >> 1, y >> 1, 125) * 0.2); });
+  add('autumn_leaves', foliage([222, 126, 44], 126));
+  add('cactus', (x, y) => (x % 5 === 2 && y % 4 === 1 ? [232, 232, 200] : tint([84, 136, 66], (x % 5 === 0 ? 0.74 : 1) * (0.9 + hash(x, y, 127) * 0.16))));
+
   // ---- Blocks ----
   // look: 'solid' (default), 'clear' (see-through, like glass) or 'plant' (two crossed pictures)
   // boxes: smaller shapes inside the block, as [x1, y1, z1, x2, y2, z2] from 0 to 1. A 7th entry names another texture
@@ -249,6 +259,15 @@
     [0.96, 0.92, 0.8, 1.02, 1.14, 0.86, 'black_cloth'], [0.93, 1.14, 0.74, 1.05, 1.19, 0.92, 'gold'], [0.96, 1.19, 0.8, 1.02, 2.05, 0.86, 'metal']]) });
   block('villager', 'Villager', 'blue_cloth', { turns: true, boxes: person('blue_cloth', 'brown_coat', 'white_cloth', [
     [0.38, 0.86, 0.1, 0.62, 1.32, 0.24], [0.38, 0.86, 0.76, 0.62, 1.32, 0.9], [0.1, 1.78, 0.1, 0.9, 1.84, 0.9, 'hay'], [0.28, 1.84, 0.28, 0.72, 1.94, 0.72, 'hay']]) });
+
+  // World packs
+  block('red_sand', 'Red sand', 'red_sand');
+  block('red_rock', 'Red rock', 'red_rock');
+  block('black_rock', 'Black rock', 'black_rock');
+  block('ice', 'Ice', 'ice');
+  block('lava', 'Lava', 'lava', { light: 11 });
+  block('autumn_leaves', 'Autumn leaves', 'autumn_leaves');
+  block('cactus', 'Cactus', 'cactus', { boxes: [[0.08, 0, 0.08, 0.92, 1, 0.92]] });
 
   // Small pictures of blocks for the materials lists.
   const pictures = new Map();

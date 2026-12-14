@@ -29,7 +29,7 @@
     '- A cliff is a big jump between two points next to each other. Make mountains as high as they look.',
     `- "ground" letters: ${Object.entries(BS.mapLetters).map(([c, name]) => `${c} = ${name.replace('_', ' ')}`).join(', ')}. Use the closest one.`,
     '- "woods" digits: 0 is no trees, 3 is a few, 9 is thick forest.',
-    `- "kinds" are up to 4 of: ${BS.treeKinds.join(', ')}. Oak and birch are round.`,
+    `- "kinds" are up to 4 of: ${BS.treeKinds.join(', ')}. Oak and birch are round. Only palm, acacia and cactus grow on sand.`,
     '- For land that the picture does not show, carry on with what is next to it.',
     '- Copy only the land. Leave out buildings, people, animals and anything on the screen that is not the world, such as text or an item bar.',
     '- Write complete, valid JSON with straight double quotes, no comments and no "...".',
@@ -108,20 +108,21 @@
 
   // detail is 2 for everything, 1 without the table of heights, or 0 for only the size, for when the prompt is getting long.
   BS.landFacts = (world, detail = 2) => {
-    const [w, h, d] = world.size, { ground, at, level, sea, spots } = survey(world), ox = w / 2, oz = d / 2, land = (v) => v >= -BS.world.DEPTH;
+    const [w, h, d] = world.size, { ground, at, level, sea, spots } = survey(world), liquid = terrains.get(world.terrain).liquid || 'water', ox = w / 2, oz = d / 2, land = (v) => v >= -BS.world.DEPTH;
     const room = `- x goes from ${-ox} to ${ox - 1}, z from ${-oz} to ${oz - 1}, and y up to ${h - 1}. For more room, add "world":{"size":[width,height,depth]} with bigger numbers, up to [${MOST}].`;
     if (!detail) return room;
     const lines = [`${BS.worldTitle(world)}: ${terrains.get(world.terrain).help}.`, room];
     if (!ground.some(land)) return [...lines, '- There is no ground and no water. The build hangs in the air, so make it one connected piece.'].join('\n');
     if (spots.length) lines.push(`- Level, dry ground: ${spots.map((s) => `x ${s.x1} to ${s.x2}, z ${s.z1} to ${s.z2} at y = ${s.y}`).join('; ')}. That y is the first free space there.`);
     if (ground.every((v) => v === ground[0])) return lines.join('\n');
+    if (ground.some((v) => !land(v))) lines.push('- "-" in the table means open sky with no ground. Join islands with bridges, and keep buildings on them.');
     lines.push('- Put each building on level ground it fits on, at that y. Where it meets a slope, carry its base down to the ground.');
-    if (level !== null && ground.some((v) => land(v) && v <= sea)) lines.push(`- Water: its surface is at y = ${level + 1}. Piers, boats and bridges go there, with posts down to the bed.`);
+    if (level !== null && ground.some((v) => land(v) && v <= sea)) lines.push(liquid === 'water' ? `- Water: its surface is at y = ${level + 1}. Piers, boats and bridges go there, with posts down to the bed.` : `- The lakes are ${liquid}, with the surface at y = ${level + 1}. Only stone bridges go there, with posts down to the bed.`);
     if (detail < 2) return lines.join('\n');
     const step = Math.max(8, Math.ceil(Math.max(w, d) / 17));
     const along = (half) => { const n = Math.floor((half - 1) / step); return Array.from({ length: 2 * n + 1 }, (_, i) => (i - n) * step); };
     const across = along(ox);
-    return [...lines, `- The first free y every ${step} blocks, with ~ for water:`, `z\\x ${across.join(' ')}`,
-      ...along(oz).map((z) => `${z}: ${across.map((x) => (at(x, z) <= sea ? '~' : at(x, z) + 1)).join(' ')}`)].join('\n');
+    return [...lines, `- The first free y every ${step} blocks, with ~ for ${liquid}:`, `z\\x ${across.join(' ')}`,
+      ...along(oz).map((z) => `${z}: ${across.map((x) => (!land(at(x, z)) ? '-' : at(x, z) <= sea ? '~' : at(x, z) + 1)).join(' ')}`)].join('\n');
   };
 })();

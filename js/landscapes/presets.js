@@ -1,8 +1,9 @@
-// The ready-made worlds in the picker. To add one: give it a landscape with terrains.add, then a card with worlds.add.
+// The ready-made worlds in the picker, and the packs they are sorted into. More worlds are in packs.js.
+// To add one: give it a landscape with terrains.add, then a card with the name of its pack.
 // Each landscape is level at y = 0 within "clearing" blocks of the middle, so there is always somewhere to build.
 (function () {
   'use strict';
-  const { hash, smooth, noise, terrains, worlds } = BS;
+  const { hash, smooth, noise, terrains, packs, worlds } = BS;
   const away = (x, z, o, wide = 16) => smooth(o.clearing, o.clearing + wide, Math.hypot(x, z));
   const mix = (a, b, t) => a + (b - a) * t;
   const patch = (x, z, seed, chance) => hash(x >> 2, z >> 2, seed) < chance;
@@ -82,16 +83,23 @@
     woods: () => 1,
   });
 
-  const card = (terrain, title, text, world = {}) => worlds.add(terrain, { title, text, world: { size: [128, 80, 128], terrain, seed: 1, clearing: 22, trees: 0.5, ...world } });
-  card('hills', 'Forest clearing', 'Rolling hills and ponds', { size: [96, 64, 96] });
-  card('flat', 'Open field', 'Level grass, nothing in the way', { size: [96, 64, 96], trees: 0 });
-  card('valley', 'River valley', 'A river between wooded hills');
-  card('lake', 'Forest lake', 'Spruce trees around still water', { seed: 4 });
-  card('island', 'Island', 'A beach all the way round', { size: [96, 64, 96] });
-  card('coast', 'Sea cliffs', 'Grassy cliffs high above the sea', { seed: 2 });
-  card('snowpeaks', 'Snowy peaks', 'A clearing below steep mountains');
-  card('dunes', 'Desert', 'Dunes and flat-topped rocks', { seed: 3 });
-  card('canyon', 'Canyon', 'A plateau beside a deep gorge');
-  card('blossom', 'Blossom hills', 'Cherry trees, bamboo and ponds', { trees: 0.4 });
-  card('empty', 'Empty sky', 'No land, for floating builds', { size: [96, 64, 96], trees: 0 });
+  packs.add('green', { title: 'Fields and forests' });
+  packs.add('water', { title: 'Coast and water' });
+  packs.add('peaks', { title: 'Mountains and snow' });
+  packs.add('dry', { title: 'Deserts and canyons' });
+  packs.add('fantasy', { title: 'Fantasy' });
+
+  const card = (pack, terrain, title, text, world = {}) => worlds.add(terrain, { pack: packs.get(pack).name, title, text, world: { size: [128, 80, 128], terrain, seed: 1, clearing: 22, trees: 0.5, ...world } });
+  BS.worldCard = card;
+  card('green', 'hills', 'Forest clearing', 'Rolling hills and ponds', { size: [96, 64, 96] });
+  card('green', 'flat', 'Open field', 'Level grass, nothing in the way', { size: [96, 64, 96], trees: 0 });
+  card('green', 'valley', 'River valley', 'A river between wooded hills');
+  card('green', 'lake', 'Forest lake', 'Spruce trees around still water', { seed: 4 });
+  card('water', 'island', 'Island', 'A beach all the way round', { size: [96, 64, 96] });
+  card('water', 'coast', 'Sea cliffs', 'Grassy cliffs high above the sea', { seed: 2 });
+  card('peaks', 'snowpeaks', 'Snowy peaks', 'A clearing below steep mountains');
+  card('dry', 'dunes', 'Desert', 'Dunes and flat-topped rocks', { seed: 3 });
+  card('dry', 'canyon', 'Canyon', 'A plateau beside a deep gorge');
+  card('green', 'blossom', 'Blossom hills', 'Cherry trees, bamboo and ponds', { trees: 0.4 });
+  card('fantasy', 'empty', 'Empty sky', 'No land, for floating builds', { size: [96, 64, 96], trees: 0 });
 })();

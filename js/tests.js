@@ -297,6 +297,29 @@
     const { world } = BS.build(c.idea);
     for (let x = -14; x <= 14; x += 2) for (let z = -14; z <= 14; z += 2) is(`${title} ${world.groundAt(x, z)}`, `${title} -1`);
   }));
+  test('worlds: every one is in a pack, and no pack is empty', () => {
+    BS.worlds.all().forEach((w) => yes(BS.packs.has(w.pack), `${w.title} has no pack`));
+    BS.packs.all().forEach((p) => yes(BS.worlds.all().some((w) => w.pack === p.name), `${p.title} is empty`));
+  });
+  test('worlds: floating land has nothing under it, and the prompt says so', () => {
+    const { world: made } = BS.check({ name: 'T', world: BS.worlds.get('skylands').world }).idea, { world } = BS.build({ world: made, parts: [] });
+    is(blockAt(world, 0, -1, 0) === 'air', false);
+    is(blockAt(world, 0, -19, 0), 'air');
+    yes(world.ground.some((y) => y < -BS.world.DEPTH), 'there is no open sky');
+    yes(BS.landFacts(made).includes('open sky'), 'the prompt does not mention it');
+  });
+  test('worlds: lava is called lava and not water', () => {
+    const facts = BS.landFacts(BS.check({ name: 'T', world: BS.worlds.get('ember').world }).idea.world);
+    yes(facts.includes('lakes are lava'), 'it does not mention lava');
+    yes(!/water/i.test(facts), 'it mentions water');
+  });
+  test('worlds: only desert trees grow on sand', () => {
+    const grown = (kind) => mapped({ step: 10, heights: Array(5).fill([0, 0, 0, 0, 0]), ground: Array(5).fill('sssss'), woods: Array(5).fill('99999'), kinds: [kind] }, { clearing: 4, trees: 1 }).world.cells;
+    const trunk = (cells, name) => cells.includes(BS.blocks.get(name).id);
+    yes(trunk(grown('palm'), 'smooth_log'), 'no palms grew');
+    yes(trunk(grown('cactus'), 'cactus'), 'no cactuses grew');
+    yes(!trunk(grown('round'), 'log'), 'an oak grew on sand');
+  });
   test('worlds: a map sets the heights, the ground and the size', () => {
     const { world, idea: kept } = mapped({ step: 10, heights: [[20, 20, 20, 20, 20], [20, 20, 20, 20, 20], [0, 0, 0, 0, 0], [0, 0, 0, 0, 0], [0, 0, 0, 0, 0]], ground: ['nnnnn', 'nnnnn', 'sssss', 'sssss', 'sssss'] });
     is(kept.world.size.join(), '40,64,40');
@@ -364,7 +387,7 @@
     is(next.idea.world.terrain, 'coast');
     yes(next.idea.world.size.every((v, k) => v <= [256, 128, 256][k]), 'it is too big');
   });
-  test('worlds: more room leaves the land and its trees where they were', () => ['hills', 'valley', 'blossom'].forEach((name) => {
+  test('worlds: more room leaves the land and its trees where they were', () => ['hills', 'valley', 'blossom', 'mesa', 'skylands', 'isles'].forEach((name) => {
     const { world } = BS.check({ name: 'T', world: BS.worlds.get(name).world }).idea;
     const a = BS.build({ world, parts: [] }).world, b = BS.build({ world: BS.keepWorld(world, { size: [150, 90, 170] }), parts: [] }).world;
     for (let x = -34; x < 34; x++) for (let z = -34; z < 34; z++) for (let y = -2; y < 30; y++) if (a.get(x, y, z) !== b.get(x, y, z)) throw new Error(`${name} changed at ${x}, ${y}, ${z}`);

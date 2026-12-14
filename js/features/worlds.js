@@ -6,7 +6,7 @@
 
   // ---- The pictures on the cards. The app draws them itself, once for each visit. ----
   const pictures = new Map();
-  let busy = false;
+  let busy = false, shown = 'all'; // shown is the pack picked last
   function drawPictures() {
     if (busy) return;
     const waiting = BS.worlds.all().filter((w) => !pictures.has(w.name));
@@ -16,7 +16,9 @@
     let renderer;
     try { renderer = new BS.Renderer(canvas); } catch (e) { busy = false; return; } // the cards still work without pictures
     const next = () => {
-      const card = waiting.shift();
+      // The ones on screen come first.
+      const seen = waiting.findIndex((w) => [...document.querySelectorAll(`[data-world="${w.name}"]`)].some((img) => img.offsetParent));
+      const card = waiting.splice(Math.max(0, seen), 1)[0];
       if (!card) {
         busy = false;
         const spare = renderer.gl.getExtension('WEBGL_lose_context'); // browsers only allow a few 3D views at once
@@ -53,12 +55,22 @@
       app.pickWorld = (record = null) => {
         const title = record ? `World under “${record.idea.name}”` : 'Step 1: pick a world';
         const choose = (card) => { if (use(card.world, card.title, record)) box.close(); };
-        const cards = BS.worlds.all().map((card) => el('li', {}, el('button', { class: 'world', 'aria-current': record && record.idea.world.terrain === card.name ? 'true' : null, onclick: () => choose(card) },
-          el('img', { 'data-world': card.name, alt: '', width: PICTURE[0], height: PICTURE[1], src: pictures.get(card.name) || 'data:,' }), el('strong', { text: card.title }), el('small', { text: card.text }))));
+        const draw = (card) => el('li', {}, el('button', { class: 'world', 'aria-current': record && record.idea.world.terrain === card.name ? 'true' : null, onclick: () => choose(card) },
+          el('img', { 'data-world': card.name, alt: '', width: PICTURE[0], height: PICTURE[1], src: pictures.get(card.name) || 'data:,' }), el('strong', { text: card.title }), el('small', { text: card.text })));
+        // One heading for each pack, and buttons to see only one of them.
+        const groups = BS.packs.all().map((pack) => [pack.name, el('section', {}, el('h3', { text: pack.title }), el('ul', { class: 'worlds' }, BS.worlds.all().filter((w) => w.pack === pack.name).map(draw)))]);
+        const filters = [{ name: 'all', title: 'All' }, ...BS.packs.all()].map((pack) => [pack.name, el('button', { text: pack.title, onclick: () => show(pack.name) })]);
+        const show = (name) => {
+          shown = name;
+          groups.forEach(([pack, section]) => { section.hidden = name !== 'all' && name !== pack; });
+          filters.forEach(([pack, button]) => button.setAttribute('aria-pressed', String(pack === name)));
+        };
+        show(record ? 'all' : shown);
         const box = app.dialog(title, el('div', { class: 'form' },
           el('button', { class: 'own', onclick: () => { box.close(); copyWorld(record); } }, el('strong', { text: 'Use a screenshot of my world' }), el('small', { text: 'Any AI chat that can see pictures turns it into land you can build on' })),
-          el('p', { class: 'quiet', text: 'Or pick a ready-made one:' }),
-          el('ul', { class: 'worlds' }, cards)),
+          el('p', { class: 'quiet', text: `Or pick one of ${BS.worlds.all().length} ready-made ones:` }),
+          el('div', { class: 'packs', role: 'group', 'aria-label': 'World packs' }, filters.map(([, button]) => button)),
+          groups.map(([, section]) => section)),
         [el('button', { text: 'Cancel', onclick: () => box.close() })]);
         box.classList.add('wide');
         drawPictures();

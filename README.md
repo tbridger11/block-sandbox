@@ -8,7 +8,7 @@ Describe a build to any AI and see it in 3D, in your browser. There is nothing t
   <img src="images/demo.gif" alt="Block Sandbox in use: flying past a mountain temple and a giant treehouse, turning a written idea into a cabin, AI Eyes marking mistakes in red, materials lists, building layer by layer, the video tour, and lanterns at night" width="720">
 </p>
 
-- **World first, then the build**: pick one of 11 ready-made worlds, or have an AI copy yours from a screenshot
+- **World first, then the build**: pick one of 29 ready-made worlds in 5 packs, from meadows and fjords to floating islands and a volcano, or have an AI copy yours from a screenshot
 - **AI Eyes**, which measures each build, marks the mistakes in red and tells the AI how to fix them
 - Walk-around 3D view with day, night and a layer-by-layer slider
 - A video tour of every build
@@ -47,7 +47,7 @@ The same build always gets the same result, because the checks are geometry and 
 
 **With any AI chat, free ones included**
 
-*Step 1, the world.* Press **New idea** and pick one of the ready-made worlds. Or press **Use a screenshot of my world**, copy the prompt, send it to an AI chat together with your screenshot, and paste the answer back. This needs a chat that can see pictures, or you can describe the world in words instead.
+*Step 1, the world.* Press **New idea** and pick one of the ready-made worlds. The buttons at the top show one pack at a time. Or press **Use a screenshot of my world**, copy the prompt, send it to an AI chat together with your screenshot, and paste the answer back. This needs a chat that can see pictures, or you can describe the world in words instead.
 
 *Step 2, the build.*
 
@@ -78,7 +78,7 @@ Try it with `ideas/lakeside-cabin.json`.
 
 ## Under the hood
 
-About 5,000 lines of plain JavaScript with no dependencies and no build step, and a WebGL 2 renderer written for this project.
+About 5,300 lines of plain JavaScript with no dependencies and no build step, and a WebGL 2 renderer written for this project.
 
 ```mermaid
 flowchart LR
@@ -104,7 +104,7 @@ flowchart LR
 | Working with AI models | Prompts generated from the code, small edits instead of whole files, and feedback from measurements | `js/prompt.js`, `js/change.js` |
 | Extending it | Blocks, steps, landscapes and panels are lists that new files add to | `js/core.js` |
 
-105 checks in `tests.html` cover the reader, the checker, the worlds, the builder, AI Eyes, search and saving, including hostile input. Open the file in a browser to run them.
+109 checks in `tests.html` cover the reader, the checker, the worlds, the builder, AI Eyes, search and saving, including hostile input. Open the file in a browser to run them.
 
 ## Add to it
 
@@ -112,7 +112,7 @@ flowchart LR
 | --- | --- |
 | A block or texture | `js/blocks.js` |
 | A build step, like `box` or `roof` | `js/ops.js`, or `js/ops-big.js`, `js/ops-hall.js` and `js/ops-house.js` for whole buildings |
-| A landscape or ready-made world | `js/landscapes/presets.js`, or a new file in `js/landscapes/` plus one line in `index.html` and `tests.html` |
+| A landscape or ready-made world | `js/landscapes/packs.js`, or a new file in `js/landscapes/` plus one line in `index.html` and `tests.html` |
 | An example | a new file in `js/examples/` with its own `key`, plus one line in `index.html` and `tests.html` |
 | A check for AI Eyes | `js/inspect.js`, with a test in `js/tests.js` |
 | A button, panel or tool | a new file in `js/features/`, plus one line in `index.html` |
