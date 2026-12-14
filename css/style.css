@@ -49,10 +49,11 @@ input[type="range"], input[type="checkbox"] { accent-color: var(--accent); }
 .end { justify-content: flex-end; }
 
 /* Library */
-.title { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
-.logo { flex: none; line-height: 0; border-radius: 8px; }
-.logo img { border-radius: 8px; image-rendering: pixelated; }
-.logo:hover img { filter: brightness(1.2); }
+.title { display: flex; align-items: center; gap: 12px; }
+.title a { color: var(--accent); font-size: 14px; font-weight: 600; border-radius: 4px; }
+.title a:hover { color: #fff; }
+.title img { display: block; border-radius: 10px; image-rendering: pixelated; }
+.title a:hover img { filter: brightness(1.2); }
 .ideas { display: grid; gap: 4px; }
 .idea { display: grid; width: 100%; min-height: 52px; padding: 8px 12px; text-align: left; background: none; align-content: center; }
 .idea strong { overflow-wrap: anywhere; line-height: 1.25; }

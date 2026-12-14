@@ -3,7 +3,7 @@
 Describe a build to any AI and see it in 3D, in your browser. There is nothing to install, no account and no API key.
 
 <p align="center">
-  <img src="images/demo.gif" alt="Block Sandbox in use: flying past a mountain temple and a giant treehouse, turning a written idea into a cabin, materials lists, building layer by layer, the video tour, and lanterns at night" width="720">
+  <img src="images/demo.gif" alt="Block Sandbox in use: flying past a mountain temple and a giant treehouse, turning a written idea into a cabin, AI Eyes marking mistakes in red, materials lists, building layer by layer, the video tour, and lanterns at night" width="720">
 </p>
 
 - **AI Eyes**, which measures each build, marks the mistakes in red and tells the AI how to fix them
