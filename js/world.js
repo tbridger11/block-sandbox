@@ -4,7 +4,7 @@
   'use strict';
   const { hash, clamp, smooth, blocks, terrains, ops } = BS;
   const DEPTH = 20; // layers below y = 0, for cellars and tunnels
-  const MAX_WORK = 3000000; // stops one idea from freezing the page
+  const MAX_WORK = 3000000; // stops one idea from freezing the page. Looking at a place counts as work too
   const id = (name) => blocks.get(name).id;
 
   class World {
@@ -200,18 +200,19 @@
         const name = Array.isArray(names) ? names[Math.floor(hash(gx, gy, gz) * names.length)] : names;
         if (!world.set(gx, gy, gz, id(name), owner) && name !== 'air') outside++;
       };
-      const nameAt = (x, y, z) => blocks.all()[world.get(Math.round(x + base[0]), Math.round(y + base[1]), Math.round(z + base[2]))].name;
+      const nameAt = (x, y, z) => { spend(); return blocks.all()[world.get(Math.round(x + base[0]), Math.round(y + base[1]), Math.round(z + base[2]))].name; };
       const tools = {
         put,
         nameAt,
+        spend, // for steps that look at many places without changing them
         // Places a block only where there is air, a plant or leaves.
         fill(x, y, z, names) {
           const now = blocks.get(nameAt(x, y, z));
           if (now.name === 'air' || now.look === 'plant' || now.name.endsWith('leaves')) put(x, y, z, names);
         },
         trees: TREES,
-        empty: (x, y, z) => !world.get(Math.round(x + base[0]), Math.round(y + base[1]), Math.round(z + base[2])),
-        ground: (x, z) => world.groundAt(x + base[0], z + base[2]) - base[1],
+        empty: (x, y, z) => { spend(); return !world.get(Math.round(x + base[0]), Math.round(y + base[1]), Math.round(z + base[2])); },
+        ground: (x, z) => { spend(); return world.groundAt(x + base[0], z + base[2]) - base[1]; },
         run: (inner, dx, dy, dz) => run(inner, [base[0] + dx, base[1] + dy, base[2] + dz], owner),
       };
       for (const step of steps) {

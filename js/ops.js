@@ -3,6 +3,7 @@
 // Each step has:
 //   help    one line telling the AI what it does
 //   fields  what it accepts. A field without a "default" must be given.
+//   tidy    optional. Puts a common slip right in a checked step, and returns a note saying what it did
 //   run     places the blocks. tools.put(x, y, z, block) is the only way to change the world.
 (function () {
   'use strict';

@@ -20,6 +20,7 @@
           BS.build(result.idea); // never save something that cannot be built
           const record = BS.library.save(result.idea, id);
           if (open || same) app.open(record.id, { keepCamera: same });
+          if (result.notes.length && (open || same)) app.toast(`${file.name}: ${result.notes.slice(0, 3).join(' ')}`);
           return record;
         } catch (e) { app.toast(e.message); return null; }
       }

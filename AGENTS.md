@@ -64,7 +64,7 @@ Write one JSON file in `ideas/`, such as `ideas/stone-lighthouse.json`. Do not c
 | `canopy` | `center` (bottom middle), `radius` 2-24, `height` 4-48, `block?`. A layered treetop |
 | `roots` | `center`, `radius` 1-12, `reach?` 1-12, `height?` 1-16, `count?` 3-32, `block?` |
 | `tunnel` | `from`, `to` (floor points), `width?` 1-9, `height?` 2-9, `gap?` 3-20 (between arches), and blocks `wall?`, `floor?`, `ceiling?`, `arch?` |
-| `path` | `points`, `width?` 1-9, `block?`. Follows the ground |
+| `path` | `points` as `[x, 0, z]`, `width?` 1-9, `block?`. Follows the ground |
 
 ### Blocks
 
@@ -75,7 +75,7 @@ air, grass, dirt, path, soil, stone, cobble, gravel, sand, snow, water, log, dar
 - Plain JavaScript, with no build step and no dependencies. It must keep working by double-clicking `index.html`, so use normal scripts, not modules.
 - Add to the lists in `js/core.js` (`BS.blocks`, `BS.ops`, `BS.terrains`, `BS.features`) instead of editing the code that reads them.
 - New features go in their own file in `js/features/`, with a script line in `index.html`. The `app` object they get is described at the top of `js/app.js`.
-- Ideas are untrusted. Every field goes through `js/check.js`. Never use `eval`, and never put idea text in `innerHTML`.
+- Ideas are untrusted. `js/read.js` finds and repairs the JSON in an AI's answer, then every field goes through `js/check.js`. Never use `eval`, and never put idea text in `innerHTML`.
 - Keep the content security policy in `index.html`. The page must not contact any server.
 - If you change blocks, steps or landscapes, update the lists in this file. Run `tests.html` in a browser afterwards.
 - Use original names and textures. Do not add files taken from any game.

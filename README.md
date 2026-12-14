@@ -26,7 +26,7 @@ Two big examples are in the library from the start: a **Spruce treehouse** in a 
 2. Press **Copy prompt**, paste it into the chat and send it.
 3. Copy the whole answer, paste it into the box, then press **Check and build**.
 
-If the answer has mistakes, you get a list of them to send back to the AI. To change a build later, press **Build with AI** and say what should change.
+Use the copy button on the chat's code block for step 3. Small slips such as curly quotes or a missing comma are repaired for you, and blocks that do not exist are swapped for the closest one or left out. If something bigger is wrong, you get a ready-made message to send back to the AI. To change a build later, press **Build with AI** and say what should change.
 
 For a change, the AI only sends back the parts that change, and the rest of your build stays as it is. On big builds such as the spruce treehouse, you also tick which parts the AI gets to see in full, which keeps the prompt short enough for free chats.
 

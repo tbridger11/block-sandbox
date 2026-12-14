@@ -38,14 +38,17 @@
         const build = () => {
           const result = BS.parse(answer.value, started ? idea : null);
           if (!result.ok) {
-            problems.replaceChildren(el('p', { class: 'problem', text: 'That did not build. Send these problems back to your AI:' }),
+            problems.replaceChildren(el('p', { class: 'problem', text: result.unread ? 'That answer could not be read:' : 'Nearly there. The AI got these things wrong:' }),
               el('ul', {}, result.errors.map((text) => el('li', { text }))),
-              el('button', { text: 'Copy problems', onclick: () => app.copy(`Your JSON had these problems. Fix them and return your whole answer again as one JSON object:\n${result.errors.map((e) => `- ${e}`).join('\n')}`, 'Problems copied.') }));
+              result.unread ? el('p', { text: 'First try copying it again with the copy button on the code block in the chat. If the same thing happens, send this message to the AI:' }) : el('p', { text: 'Send this message to the AI, then paste its new answer above:' }),
+              el('button', { class: 'main', text: 'Copy message for the AI', onclick: () => app.copy(BS.fixFor(result), 'Copied. Paste it into the same chat.') }));
+            answer.select();
+            problems.scrollIntoView({ block: 'nearest' });
             return;
           }
           if (!app.keep(result.idea, asNew.checked ? undefined : target.id)) return;
           box.close();
-          if (result.notes.length) app.toast(`Built, with ${result.notes.length} small thing${result.notes.length === 1 ? '' : 's'} ignored: ${result.notes[0]}`);
+          if (result.notes.length) app.toast(`Built. ${result.notes.slice(0, 3).join(' ')}${result.notes.length > 3 ? ` (and ${result.notes.length - 3} more)` : ''}`);
           const done = result.changed || `Updated “${result.idea.name}”.`;
           if (asNew.checked) app.toast(`Saved as a new idea. ${result.changed || ''}`.trim());
           else app.toast(done, { label: 'Undo', run: () => { BS.library.restore(target); app.open(target.id); } });
@@ -56,7 +59,7 @@
             step(started ? 'What should change?' : 'Anything else it should know?', wish),
             pickable ? step('Tick the parts you want changed', el('p', { class: 'quiet', text: 'The AI sees those in full, and a short outline of the rest.' }), picker, size) : null,
             step('Copy the prompt, then paste it into any AI chat and send it', copy),
-            step('Copy the AI’s whole answer and paste it here', answer)),
+            step('Copy the AI’s answer and paste it here', el('p', { class: 'quiet', text: 'Use the copy button in the corner of its code block. Selecting the text by hand can miss some of it.' }), answer)),
           started ? el('label', { class: 'check' }, asNew, 'Keep this build as it is and save the answer as a new idea') : null, problems),
         [el('button', { text: 'Cancel', onclick: () => box.close() }), el('button', { class: 'main', text: 'Check and build', onclick: build })]);
         wish.setAttribute('aria-label', 'What you want');

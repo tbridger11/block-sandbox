@@ -113,11 +113,12 @@
   ops.add('tunnel', {
     help: 'a lined passage through the ground between two floor points, with arches and lanterns. It only replaces solid blocks, so it joins rooms that are already dug out',
     fields: { from: point(), to: point(), width: number(1, 9, 5), height: number(2, 9, 5), wall: block(['stone', 'cobble']), floor: block(['stone_bricks', 'planks']), ceiling: block('planks'), arch: block('log'), gap: number(3, 20, 7) },
-    run(o, { put, empty }) {
+    run(o, { put, empty, spend }) {
       const dx = o.to[0] - o.from[0], dz = o.to[2] - o.from[2], long = Math.hypot(dx, dz);
       if (long < 1) return;
       const ux = dx / long, uz = dz / long, half = o.width / 2 + 0.1, reach = Math.ceil(half + 2), high = Math.round(o.height), [a, b] = sort(o.from, o.to);
       for (let x = a[0] - reach; x <= b[0] + reach; x++) for (let z = a[2] - reach; z <= b[2] + reach; z++) {
+        spend();
         const px = x - o.from[0], pz = z - o.from[2], t = px * ux + pz * uz, side = Math.abs(px * uz - pz * ux);
         if (side > half + 1 || t < 0 || t > long) continue;
         const wall = side > half, arch = t % o.gap < 1.1, y = Math.round(o.from[1] + ((o.to[1] - o.from[1]) * t) / long);
@@ -132,11 +133,19 @@
   });
 
   ops.add('path', {
-    help: 'a path painted onto the ground along a list of points (y is ignored). It follows hills, clears plants and stops at water',
+    help: 'a path painted onto the ground along a list of points like [x,0,z] (y is ignored). It follows hills, clears plants and stops at water',
     fields: { points: { type: 'points' }, width: number(1, 9, 3), block: block('path') },
-    run(o, { put, ground, nameAt }) {
+    // AIs sometimes write these points as [x, z, 0]. Two in a row straight above each other make no sense on a path, so that gives it away.
+    tidy(o) {
+      const p = o.points;
+      if (!p.every((q) => q[2] === 0) || !p.some((q, i) => i > 0 && q[0] === p[i - 1][0] && q[1] !== p[i - 1][1])) return '';
+      o.points = p.map(([x, z]) => [x, 0, z]);
+      return 'its points were written as [x, z, 0], so they were read as [x, 0, z].';
+    },
+    run(o, { put, ground, nameAt, spend }) {
       const done = new Set(), half = (o.width - 1) / 2 + 0.2;
       const paint = (cx, cz) => {
+        spend();
         for (let x = Math.ceil(cx - half); x <= cx + half; x++) for (let z = Math.ceil(cz - half); z <= cz + half; z++) {
           if (done.has(`${x},${z}`)) continue;
           done.add(`${x},${z}`);

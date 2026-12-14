@@ -38,7 +38,7 @@
     if (errors.length) return refuse(errors);
 
     // Check what was sent by itself first, so the numbers in the messages match the AI's own answer.
-    const alone = BS.check({ name: 'Change', parts: sent.map((p) => ({ name: p.name, notes: p.notes, at: p.at, build: given(p.add) ? p.add : given(p.build) ? p.build : [] })) });
+    const alone = BS.check({ name: 'Change', parts: sent.map((p) => ({ name: p.name, notes: p.notes, at: p.at, build: given(p.add) ? p.add : given(p.build) ? p.build : [] })) }, { swap: true });
     if (!alone.ok) return refuse(alone.errors.map((e) => e.replace(/^parts\[(\d+)\]\.build/, (same, i) => (given(sent[i].add) ? `parts[${i}].add` : same))));
 
     let parts = current.parts.slice();

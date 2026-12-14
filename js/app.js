@@ -49,7 +49,7 @@
         Object.assign(app, { record, result, view: { only: null, top: null }, pose: null });
         message.hidden = true;
         BS.emit('open', record);
-        app.refresh();
+        try { app.refresh(); } catch (e) { app.toast(e.message); return; } // too big to draw. It can still be deleted
         if (!keepCamera) app.lookAt(result.whole, null, 0);
         if (result.warnings.length) app.toast(result.warnings.join(' '));
       },

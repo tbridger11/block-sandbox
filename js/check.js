@@ -6,6 +6,9 @@
   const LIMIT = { text: 2000000, parts: 60, steps: 6000, depth: 3, points: 3000, reach: 256, stops: 60, errors: 15 };
   const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
+  // JSON can hold things that String() fails on, such as {"toString":1}.
+  const show = (v) => (v !== null && typeof v === 'object' ? (Array.isArray(v) ? 'a list' : 'an object') : String(v));
+
   // How many letters differ between two words, for "did you mean" hints.
   function distance(a, b) {
     let row = Array.from({ length: b.length + 1 }, (_, i) => i);
@@ -17,13 +20,36 @@
     return row[b.length];
   }
   function hint(word, names) {
-    const w = String(word).toLowerCase().slice(0, 40);
+    const w = show(word).slice(0, 40).toLowerCase();
     const score = (n) => Math.min(distance(w, n), n.includes(w) || w.includes(n) ? 3 : 99);
     const best = names.slice().sort((a, b) => score(a) - score(b))[0];
     return best && score(best) <= 3 ? ` Did you mean "${best}"?` : '';
   }
 
-  function check(raw) {
+  // AIs often use block names from other games, or make one up. This finds the block here that is closest in meaning, or returns null.
+  const OTHER_NAMES = {
+    cobblestone: 'cobble', bricks: 'red_bricks', brick: 'red_bricks', stone_brick: 'stone_bricks', deepslate: 'slate_bricks', iron: 'metal', iron_block: 'metal', gold_block: 'gold',
+    torch: 'lantern', lamp: 'lantern', candle: 'lantern', campfire: 'lantern', glowstone: 'glow_block', glass_pane: 'glass', window: 'glass', crafting_table: 'workbench', smithing_table: 'workbench',
+    farmland: 'soil', mud: 'soil', dirt_path: 'path', grass_block: 'grass', hay_bale: 'hay', hay_block: 'hay', flower: 'red_flower', flower_pot: 'potted_plant', bush: 'leaves', hedge: 'leaves',
+    carpet: 'rug', cauldron: 'basin', brewing_stand: 'potion_stand', enchanting_table: 'rune_table', bell: 'gold', wood: 'planks', spruce_planks: 'dark_planks', dark_oak_planks: 'dark_planks', spruce_log: 'dark_log', dark_oak_log: 'dark_log',
+  };
+  function closest(word) {
+    const w = String(word).slice(0, 40).trim().toLowerCase().replace(/^minecraft:/, '').replace(/[\s-]+/g, '_');
+    if (blocks.has(w)) return w;
+    if (Object.hasOwn(OTHER_NAMES, w)) return OTHER_NAMES[w];
+    const cloth = w.replace(/_(wool|carpet|fabric|canvas)$/, '_cloth');
+    if (blocks.has(cloth)) return cloth;
+    const names = blocks.names(), typo = w.length > 4 && names.find((n) => Math.abs(n.length - w.length) < 2 && distance(w, n) === 1);
+    if (typo) return typo;
+    const last = w.split('_').pop();
+    if (last === w || last.length < 3) return null;
+    return blocks.has(last) ? last : names.find((n) => n.endsWith(`_${last}`)) || null;
+  }
+  const DECORATION = ['block', 'blocks', 'scatter'];
+
+  // With "swap", block names that do not exist are replaced by the closest one instead of refusing the whole idea.
+  function check(raw, { swap = false } = {}) {
+    const swapped = new Map(), dropped = new Set();
     const errors = [], notes = [];
     let steps = 0;
     const fail = (where, message) => { errors.push(`${where}: ${message}`); return undefined; };
@@ -43,7 +69,7 @@
         const names = Array.isArray(value) ? value : [value];
         if (!names.length || names.length > 8) return fail(where, 'needs one block name, or a list of up to 8 to mix.');
         const bad = names.find((n) => typeof n !== 'string' || !blocks.has(n));
-        if (bad !== undefined) return fail(where, `there is no block called "${String(bad).slice(0, 40)}".${hint(bad, blocks.names())}`);
+        if (bad !== undefined) return fail(where, `there is no block called "${show(bad).slice(0, 40)}".${hint(bad, blocks.names())}`);
         return Array.isArray(value) ? names.slice() : value;
       },
       number(value, where, spec) {
@@ -68,10 +94,23 @@
         if (errors.length >= LIMIT.errors) break;
         if (++steps > LIMIT.steps) { fail(here, `an idea can have at most ${LIMIT.steps} steps.`); break; }
         if (!isObject(step)) { fail(here, 'needs to be an object like {"op":"box", ...}.'); continue; }
-        if (typeof step.op !== 'string' || !ops.has(step.op)) { fail(here, `there is no step called "${String(step.op).slice(0, 40)}".${hint(step.op, ops.names())}`); continue; }
-        const clean = { op: step.op }, fields = ops.get(step.op).fields;
+        if (typeof step.op !== 'string' || !ops.has(step.op)) { fail(here, `there is no step called "${show(step.op).slice(0, 40)}".${hint(step.op, ops.names())}`); continue; }
+        const clean = { op: step.op }, { fields, tidy } = ops.get(step.op), before = errors.length;
+        let skip = false;
         for (const [name, spec] of Object.entries(fields)) {
-          const value = step[name];
+          let value = step[name];
+          if (swap && spec.type === 'block' && value !== undefined && value !== null) {
+            const list = Array.isArray(value) ? value.slice(0, 8) : [value], known = [];
+            for (const n of list) {
+              const to = typeof n === 'string' ? closest(n) : null;
+              if (to === null) { if (typeof n === 'string') dropped.add(n.slice(0, 40)); continue; }
+              if (to !== n) swapped.set(n.slice(0, 40), to);
+              known.push(to);
+            }
+            if (known.length) value = Array.isArray(value) ? known : known[0];
+            else if (spec.default !== undefined) value = null;
+            else if (DECORATION.includes(step.op)) { skip = true; break; } // a missing loaf of bread is no reason to refuse a village
+          }
           if (value === undefined || value === null) {
             if (spec.default === undefined) fail(here, `"${step.op}" needs "${name}".`);
             else clean[name] = spec.default;
@@ -81,6 +120,9 @@
             if (spec.type === 'point' && name !== 'center') clean[name] = whole(clean[name]);
           }
         }
+        if (skip) continue;
+        const fixed = tidy && errors.length === before ? tidy(clean) : '';
+        if (fixed && notes.length < LIMIT.errors) notes.push(`${here}: ${fixed}`);
         const extra = Object.keys(step).filter((k) => k !== 'op' && !Object.hasOwn(fields, k));
         if (extra.length && notes.length < LIMIT.errors) notes.push(`${here}: ignored ${extra.slice(0, 5).map((k) => `"${k.slice(0, 40)}"`).join(', ')}.`);
         out.push(clean);
@@ -131,7 +173,7 @@
       if (!isObject(stop)) { fail(here, 'needs to be an object.'); return null; }
       const clean = { title: text(stop.title, 60), text: text(stop.text, 240), seconds: num(stop.seconds, 5, 1, 30, `${here}.seconds`), night: stop.night === true };
       if (stop.part !== undefined) {
-        if (!parts.some((p) => p && p.name === stop.part)) fail(`${here}.part`, `there is no part called "${String(stop.part).slice(0, 60)}".`);
+        if (!parts.some((p) => p && p.name === stop.part)) fail(`${here}.part`, `there is no part called "${show(stop.part).slice(0, 60)}".`);
         clean.part = stop.part;
       }
       if (stop.from !== undefined || stop.look !== undefined) {
@@ -144,23 +186,23 @@
 
     const tags = (Array.isArray(raw.tags) ? raw.tags : []).filter((t) => typeof t === 'string').map((t) => text(t, 24).toLowerCase()).filter(Boolean).slice(0, 8);
     if (errors.length) return { ok: false, errors: errors.slice(0, LIMIT.errors), notes };
+    const few = (list) => `${list.slice(0, 6).join(', ')}${list.length > 6 ? ` and ${list.length - 6} more` : ''}`;
+    if (dropped.size) notes.unshift(`Left out, as there is no such block: ${few([...dropped])}.`);
+    if (swapped.size) notes.unshift(`Swapped blocks that do not exist: ${few([...swapped].map(([from, to]) => `${from} for ${to}`))}.`);
     return { ok: true, errors, notes, idea: { format: BS.FORMAT, name, summary: text(raw.summary, 1000), tags: [...new Set(tags)], world, parts, tour } };
   }
 
-  // Reads an AI's answer. It copes with the text and code fences that chat apps put around JSON.
+  // Reads an AI's answer. js/read.js finds the JSON in it and repairs small slips, then it is checked like any other idea.
   // With a current idea, the answer may hold only the changes to it.
   function parse(answer, current = null) {
     const source = String(answer);
     if (source.length > LIMIT.text) return { ok: false, errors: ['That is too long. An idea can be up to 2 MB.'], notes: [] };
-    const start = source.indexOf('{'), end = source.lastIndexOf('}');
-    if (start < 0 || end < start) return { ok: false, errors: ['There is no JSON in that text. It should start with { and end with }.'], notes: [] };
-    let raw;
-    try { raw = JSON.parse(source.slice(start, end + 1)); } catch (e) {
-      return { ok: false, errors: [`The JSON is broken or cut off: ${e.message}`], notes: [] };
-    }
-    if (current && BS.isChange(raw, current)) return BS.applyChange(raw, current);
+    const { raw, error, cut, notes } = BS.readAnswer(source);
+    if (error) return { ok: false, unread: true, cut, errors: [error], notes: [] };
+    const withNotes = (result) => ({ ...result, notes: notes.concat(result.notes) });
+    if (current && BS.isChange(raw, current)) return withNotes(BS.applyChange(raw, current));
     if (isObject(raw) && raw.change === true) return { ok: false, errors: ['This only holds changes to another build. Open that build, press "Build with AI" and paste it there.'], notes: [] };
-    return check(raw);
+    return withNotes(check(raw, { swap: true }));
   }
 
   BS.check = check;

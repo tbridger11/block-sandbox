@@ -5,6 +5,7 @@
 
   const unit = (v) => { const n = Math.hypot(...v); return v.map((c) => c / n); };
   const SUN = unit([0.52, 0.74, 0.43]); // every part is above zero, which keeps the shadow walk simple
+  const MOST = 1 << 26; // numbers in one world's triangles (256 MB). More than this could crash the tab
   const SIZE = 9; // numbers per corner: position 3, texture 2, layer, sky light, sun light, glow
   const CORNERS = [[0, 0], [1, 0], [1, 1], [0, 1]];
   const SIDES = [[0, 1], [0, -1], [1, 1], [1, -1], [2, 1], [2, -1]];
@@ -15,6 +16,7 @@
     constructor() { this.data = new Float32Array(1 << 18); this.used = 0; }
     quad(points, uvs, layer, sky, sun, glow, from) {
       if (this.used + SIZE * 4 > this.data.length) {
+        if (this.data.length >= MOST) throw new Error('This idea has too much detail to draw. Try a smaller build.');
         const bigger = new Float32Array(this.data.length * 2);
         bigger.set(this.data);
         this.data = bigger;
