@@ -1,0 +1,13 @@
+# Secrets and personal settings must never be committed
+.env
+.env.*
+*.pem
+*.key
+.claude/settings.local.json
+
+# Private plans, kept on this computer only
+ROADMAP.md
+
+.DS_Store
+Thumbs.db
+node_modules/
