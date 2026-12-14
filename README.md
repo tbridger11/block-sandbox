@@ -117,6 +117,10 @@ BS.features.add('hello', {
 
 Open `tests.html` in a browser to run the checks.
 
+## Support
+
+💙 Like my work? [Support me on GitHub Sponsors](https://github.com/sponsors/tbridger11).
+
 ## Licence
 
 MIT. All textures are original and drawn by code. This is not an official Minecraft product, and it is not approved by or connected to Mojang or Microsoft.
