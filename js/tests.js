@@ -1,4 +1,4 @@
-// Open tests.html in a browser to run these. They cover the checker and the builder, which everything else relies on.
+// Open tests.html in a browser to run these. They cover the checker and the builder, which everything else relies on, and the saved ideas.
 (function () {
   'use strict';
   const results = [];
@@ -306,6 +306,79 @@
     const { idea: i } = BS.check(raw), { problems } = BS.inspect(i, BS.build(i));
     is(problems.map((p) => `${p.title} ${JSON.stringify(p.box)}`).join('; '), '');
   }));
+
+  // These run against pretend storage, so your own saved ideas are never touched.
+  const IDEA = 'block-sandbox:idea:', ADDED = 'block-sandbox:examples-added';
+  function storage(items = {}, refuses = () => false) {
+    const kept = new Map(Object.entries(items));
+    return {
+      kept,
+      get length() { return kept.size; },
+      key: (i) => [...kept.keys()][i],
+      getItem: (key) => (kept.has(key) ? kept.get(key) : null),
+      setItem(key, value) { if (refuses(key)) throw new Error('full'); kept.set(key, String(value)); },
+      removeItem: (key) => kept.delete(key),
+    };
+  }
+  function withStorage(get, fn) {
+    const before = Object.getOwnPropertyDescriptor(window, 'localStorage');
+    Object.defineProperty(window, 'localStorage', { configurable: true, get });
+    try { return fn(BS.library); } finally { Object.defineProperty(window, 'localStorage', before); }
+  }
+  const listed = (library, query) => library.list(query).map((r) => r.idea.name).join(', ');
+  const lookup = (query, ...ideas) => withStorage(() => fake, (library) => {
+    library.load();
+    library.list().forEach((r) => library.remove(r.id));
+    ideas.forEach((extra, i) => library.restore({ id: `t${i}`, idea: BS.check(idea([{ op: 'block', at: [0, 0, 0], block: 'stone' }], extra)).idea, saved: i, pinned: extra.pinned === true }));
+    return listed(library, query);
+  });
+  const fake = storage();
+
+  test('search: a name beats a tag, a part and the summary', () => {
+    const part = [{ name: 'Tree', build: [{ op: 'block', at: [0, 0, 0], block: 'stone' }] }];
+    is(lookup('tree', { name: 'Treehouse' }, { name: 'B', tags: ['tree'] }, { name: 'C', parts: part }, { name: 'D', summary: 'By a tree' }), 'Treehouse, B, C, D');
+  });
+  test('search: the start of a word beats the middle', () => is(lookup('house', { name: 'House' }, { name: 'Treehouse' }), 'House, Treehouse'));
+  test('search: every word has to be there, in any order', () => is(lookup('lake CABIN', { name: 'Cabin by the lake' }, { name: 'Cabin' }), 'Cabin by the lake'));
+  test('search: a tie goes to pinned ideas, then the newest', () => is(lookup('hut', { name: 'Hut 1', pinned: true }, { name: 'Hut 2' }, { name: 'Hut 3' }), 'Hut 1, Hut 3, Hut 2'));
+  test('search: symbols are plain text', () => is(lookup('(', { name: 'Hut (old)' }, { name: 'Hut' }), 'Hut (old)'));
+
+  const EXAMPLES = BS.examples.length;
+  test('storage: examples are saved once, and deleted ones stay deleted', () => {
+    const disk = storage();
+    withStorage(() => disk, (library) => {
+      yes(library.load(), 'it said something was not saved');
+      is(library.count(), EXAMPLES);
+      library.remove(library.list()[0].id);
+      yes(library.load(), 'it said something was not saved');
+      is(library.count(), EXAMPLES - 1);
+    });
+  });
+  test('storage: the examples still open when it is blocked', () => withStorage(() => { throw new Error('blocked'); }, (library) => {
+    is(library.load(), false);
+    is(library.count(), EXAMPLES);
+  }));
+  test('storage: the examples still open when it is full, and are saved once there is room', () => {
+    let full = true;
+    const disk = storage({}, () => full);
+    withStorage(() => disk, (library) => {
+      is(library.load(), false);
+      is(library.count(), EXAMPLES);
+      full = false;
+      yes(library.load(), 'it said something was not saved');
+      is([...disk.kept.keys()].filter((key) => key.startsWith(IDEA)).length, EXAMPLES);
+    });
+  });
+  test('storage: an example you changed is kept when a newer one comes out', () => {
+    const raw = BS.examples.find((e) => e.edition), key = `${IDEA}example-${raw.key}`;
+    const mine = { [key]: JSON.stringify({ idea: { ...BS.check(raw).idea, name: 'Zigzag' }, saved: 1 }), [ADDED]: '[]' };
+    const after = (disk) => withStorage(() => disk, (library) => { library.load(); return listed(library, 'zigzag'); });
+    is(after(storage(mine)), 'Zigzag (old)');
+    const full = storage(mine, (k) => k === key); // room for the copy, but not for the new one
+    is(after(full), 'Zigzag');
+    is(JSON.parse(full.kept.get(key)).idea.name, 'Zigzag');
+    is([...full.kept.values()].filter((v) => v.includes('Zigzag')).length, 1);
+  });
 
   const failed = results.filter(([ok]) => !ok).length;
   document.getElementById('total').textContent = failed ? `${failed} of ${results.length} failed` : `All ${results.length} passed`;

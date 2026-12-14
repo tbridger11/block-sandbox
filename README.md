@@ -94,7 +94,7 @@ flowchart LR
 | Working with AI models | Prompts generated from the code, small edits instead of whole files, and feedback from measurements | `js/prompt.js`, `js/change.js` |
 | Extending it | Blocks, steps, landscapes and panels are lists that new files add to | `js/core.js` |
 
-67 checks in `tests.html` cover the reader, the checker, the builder and AI Eyes, including hostile input. Open the file in a browser to run them.
+76 checks in `tests.html` cover the reader, the checker, the builder, AI Eyes, search and saving, including hostile input. Open the file in a browser to run them.
 
 ## Add to it
 

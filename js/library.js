@@ -47,6 +47,7 @@
   BS.library = {
     // Returns false if this browser would not save everything. The examples still open, but only for this visit.
     load() {
+      records.clear();
       try { store.readAll().forEach((r) => records.set(r.id, r)); } catch (e) {
         console.warn('Saved ideas could not be read:', e);
         this.addExamples();
