@@ -119,7 +119,7 @@ Open `tests.html` in a browser to run the checks.
 
 ## Questions
 
-Found a bug? [Open an issue](https://github.com/tbridger11/block-sandbox/issues). For anything else, email [tbridger11ongithub@gmail.com](mailto:tbridger11ongithub@gmail.com).
+Found a bug? [Open an issue](https://github.com/tbridger11/block-sandbox/issues). If it's a security problem, [report it privately](SECURITY.md). For anything else, email [tbridger11ongithub@gmail.com](mailto:tbridger11ongithub@gmail.com).
 
 ## Support
 
