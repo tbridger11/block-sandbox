@@ -97,7 +97,7 @@
     };
     app.camera = new BS.Camera(canvas, app.redraw);
 
-    BS.library.load();
+    if (!BS.library.load()) app.toast('This browser could not save everything. Its storage may be full or blocked.');
     for (const feature of BS.features.all()) {
       try { feature.init(app); } catch (e) { console.error(`The "${feature.name}" feature did not start:`, e); }
     }

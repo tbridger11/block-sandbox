@@ -25,7 +25,7 @@
         throw new Error('This browser has no room left for ideas. Export and delete a few, then try again.');
       }
     },
-    erase: (id) => localStorage.removeItem(PREFIX + id),
+    erase(id) { try { localStorage.removeItem(PREFIX + id); } catch (e) { console.warn('Saved ideas are blocked in this browser.'); } },
   };
 
   const records = new Map();
@@ -36,31 +36,48 @@
 
   // Decides which search results come first. A higher number is listed higher, and a tie goes to the newest.
   // record.idea has name, summary, tags (a list) and parts (each with a name). words is the search, in lower case.
-  function scoreMatch(record, words) {
-    // TODO(human)
-    return 0;
+  // Each word counts once, for the best place it was found. Starting a word beats being in the middle of one.
+  function scoreMatch({ idea }, words) {
+    const places = [[idea.name, 8], [idea.tags.join(' '), 4], [idea.parts.map((p) => p.name).join(' '), 2], [idea.summary, 1]]
+      .map(([text, worth]) => [` ${text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ')}`, text.toLowerCase(), worth]);
+    const best = (word) => Math.max(0, ...places.map(([starts, text, worth]) => (starts.includes(` ${word}`) ? worth : text.includes(word) ? worth / 2 : 0)));
+    return words.reduce((total, word) => total + best(word), 0);
   }
 
   BS.library = {
+    // Returns false if this browser would not save everything. The examples still open, but only for this visit.
     load() {
-      store.readAll().forEach((r) => records.set(r.id, r));
+      try { store.readAll().forEach((r) => records.set(r.id, r)); } catch (e) {
+        console.warn('Saved ideas could not be read:', e);
+        this.addExamples();
+        return false;
+      }
       // Remembers which examples were added, so new ones show up once and deleted ones stay deleted.
       const before = localStorage.getItem(SEEDED) || '';
       let had = Number(before) >= 2 ? ['spruce-treehouse'] : []; // older versions only kept a count
       if (before.startsWith('[')) try { had = JSON.parse(before); } catch (e) { console.warn('The list of added examples could not be read.'); }
-      this.addExamples(had);
+      return this.addExamples(had);
     },
     addExamples(had = []) {
-      const tag = (raw) => (raw.edition ? `${raw.key}@${raw.edition}` : raw.key);
+      const tag = (raw) => (raw.edition ? `${raw.key}@${raw.edition}` : raw.key), missed = [];
       BS.examples.forEach((raw, i) => {
         if (had.includes(tag(raw))) return;
         const checked = BS.check(raw), id = `example-${raw.key}`, old = records.get(id);
         if (!checked.ok) { console.error(`Example "${raw.name}" has problems:`, checked.errors); return; }
         // A newer edition takes the place of the old one. If you may have changed yours, it is kept beside it.
-        if (old && !old.original) put({ ...old, id: newId(), idea: { ...old.idea, name: `${old.idea.name.slice(0, 50)} (old)` } });
-        put({ id, idea: checked.idea, saved: Date.now() + i, pinned: old ? old.pinned : false, original: true });
+        const example = { id, idea: checked.idea, saved: Date.now() + i, pinned: old ? old.pinned : false, original: true };
+        let copy = null;
+        try {
+          if (old && !old.original) copy = put({ ...old, id: newId(), idea: { ...old.idea, name: `${old.idea.name.slice(0, 50)} (old)` } });
+          put(example);
+        } catch (e) { // storage is full or blocked, so leave yours alone and try again next time
+          missed.push(tag(raw));
+          if (copy) this.remove(copy.id);
+          if (!old) records.set(id, example);
+        }
       });
-      localStorage.setItem(SEEDED, JSON.stringify(BS.examples.map(tag)));
+      try { localStorage.setItem(SEEDED, JSON.stringify(BS.examples.map(tag).filter((t) => !missed.includes(t)))); } catch (e) { return false; }
+      return !missed.length;
     },
     get: (id) => records.get(id),
     count: () => records.size,
