@@ -5,7 +5,7 @@ Describe a build to any AI and see it in 3D, in your browser. There is nothing t
 **[▶ Try it live in your browser](https://tbridger11.github.io/block-sandbox/)**
 
 <p align="center">
-  <img src="images/demo.gif" alt="Block Sandbox in use: flying past a mountain temple and a giant treehouse, turning a written idea into a cabin, AI Eyes marking mistakes in red, materials lists, building layer by layer, the video tour, and lanterns at night" width="720">
+  <img src="images/demo.gif" alt="Block Sandbox in use: flying past a mountain temple and a giant treehouse, picking one of 29 worlds such as a volcano, floating islands, a red desert and crystal hills, turning a written idea into a cabin on an island, AI Eyes marking mistakes in red, materials lists, building layer by layer, the video tour, and lanterns at night" width="680">
 </p>
 
 - **World first, then the build**: pick one of 29 ready-made worlds in 5 packs, from meadows and fjords to floating islands and a volcano, or have an AI copy yours from a screenshot
