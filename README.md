@@ -2,6 +2,8 @@
 
 Describe a build to any AI and see it in 3D, in your browser. There is nothing to install, no account and no API key.
 
+**[▶ Try it live in your browser](https://tbridger11.github.io/block-sandbox/)**
+
 <p align="center">
   <img src="images/demo.gif" alt="Block Sandbox in use: flying past a mountain temple and a giant treehouse, turning a written idea into a cabin, AI Eyes marking mistakes in red, materials lists, building layer by layer, the video tour, and lanterns at night" width="720">
 </p>
@@ -35,6 +37,8 @@ The same build always gets the same result, because the checks are geometry and 
 
 ## Start
 
+[Open the live version](https://tbridger11.github.io/block-sandbox/), or run your own copy:
+
 1. Clone or download this repo.
 2. Open `index.html` in a recent version of Chrome, Edge, Firefox or Safari.
 
@@ -60,7 +64,8 @@ Try it with `ideas/lakeside-cabin.json`.
 ## Your ideas and privacy
 
 - Ideas are saved in this browser only. Clearing your browser data deletes them, so **Export** the ones you want to keep.
-- The page cannot contact any server. The only thing an AI sees is what you paste into it.
+- The page cannot contact any server once it has loaded. The only thing an AI sees is what you paste into it.
+- The live version is hosted by GitHub Pages, so GitHub can see that you visited, as with any website. It never gets your ideas.
 - Ideas are plain data and never run as code. Each one is checked before it is built.
 
 ## Under the hood
