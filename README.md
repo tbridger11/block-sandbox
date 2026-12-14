@@ -117,6 +117,10 @@ BS.features.add('hello', {
 
 Open `tests.html` in a browser to run the checks.
 
+## Questions
+
+Found a bug? [Open an issue](https://github.com/tbridger11/block-sandbox/issues). For anything else, email [tbridger11ongithub@gmail.com](mailto:tbridger11ongithub@gmail.com).
+
 ## Support
 
 💙 Like my work? [Support me on GitHub Sponsors](https://github.com/sponsors/tbridger11).
