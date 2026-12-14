@@ -76,7 +76,9 @@
       speed.value = '1';
       const bar = el('div', { class: 'tourbar', hidden: true }, caption, el('div', { class: 'row' }, play, seek, speed, el('button', { text: 'Close tour', onclick: () => leave() })));
       app.slots.stage.append(fade, bar);
-      app.slots.tools.prepend(el('button', { class: 'main', text: 'Watch tour', onclick: begin }));
+      const watch = el('button', { class: 'main', text: 'Watch tour', onclick: begin });
+      app.slots.tools.prepend(watch);
+      BS.on('open', () => { watch.hidden = !app.result || !app.result.parts.length; }); // there is nothing to show in an empty world
 
       const label = () => { play.textContent = playing ? 'Pause' : now >= flight.length ? 'Watch again' : 'Play'; };
       function show(time) {
@@ -134,7 +136,7 @@
         bar.hidden = true;
         app.slots.tools.hidden = false;
         if (keepPlace && pose) app.camera.adopt(pose);
-        else if (app.result) app.lookAt(app.result.whole, null, 0);
+        else if (app.result) app.lookHome(0);
       }
       BS.on('grab', () => leave(true));
       BS.on('open', () => leave(false));

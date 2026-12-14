@@ -38,7 +38,9 @@
         head.replaceChildren(el('h2', { text: idea.name }), el('p', { text: idea.summary }),
           idea.tags.length ? el('p', { class: 'quiet', text: idea.tags.map((t) => `#${t}`).join(' ') }) : '');
         if (!parts.length) {
-          body.replaceChildren(el('p', { class: 'hint', text: 'Nothing is built yet. Press “Build with AI” and follow the three steps. Any AI chat works.' }));
+          body.replaceChildren(el('ol', { class: 'stages' },
+            el('li', { class: 'done' }, el('strong', { text: `World: ${BS.worldTitle(idea.world)}` }), el('span', { class: 'quiet', text: 'Drag to look around. Press World to pick another one.' })),
+            el('li', { 'aria-current': 'step' }, el('strong', { text: 'Build on it' }), el('span', { class: 'quiet', text: 'Press Build with AI and say what you want. Any AI chat works.' }))));
           return;
         }
         body.replaceChildren(

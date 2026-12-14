@@ -6,6 +6,8 @@
   const LIMIT = { text: 2000000, parts: 60, steps: 6000, depth: 3, points: 3000, reach: 256, stops: 60, errors: 15 };
   const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
+  const text = (value, max) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
+
   // JSON can hold things that String() fails on, such as {"toString":1}.
   const show = (v) => (v !== null && typeof v === 'object' ? (Array.isArray(v) ? 'a list' : 'an object') : String(v));
 
@@ -53,7 +55,6 @@
     const errors = [], notes = [];
     let steps = 0;
     const fail = (where, message) => { errors.push(`${where}: ${message}`); return undefined; };
-    const text = (value, max) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
 
     function point(value, where, spec, depth, parts = 2) { // parts: 2 keeps halves, 10 keeps tenths
       if (!Array.isArray(value) || value.length !== 3 || !value.every((n) => Number.isFinite(n) && Math.abs(n) <= LIMIT.reach)) {
@@ -135,7 +136,15 @@
     const name = text(raw.name, 80);
     if (!name) fail('name', 'the idea needs a name.');
 
-    const w = isObject(raw.world) ? raw.world : {};
+    const w = { ...(isObject(raw.world) ? raw.world : {}) };
+    const land = typeof w.terrain === 'string' ? terrains.get(w.terrain) : null;
+    const map = land && land.read ? land.read(w.map, fail, (text) => notes.push(text)) : null;
+    // A map says how wide the land is. A bigger size only adds more of it around the edges.
+    if (map) {
+      const asked = Array.isArray(w.size) && w.size.length === 3 && w.size.every(Number.isFinite) ? w.size : [0, 0, 0];
+      const across = (points, k) => Math.min(256, Math.max(32, (points - 1) * map.step, asked[k]));
+      w.size = [across(map.heights[0].length, 0), Math.min(128, Math.max(64, Math.max(...map.heights.flat()) + 44, asked[1])), across(map.heights.length, 2)];
+    }
     const num = (value, fallback, min, max, where) => (value === undefined ? fallback : readers.number(value, where, { min, max }));
     const size = w.size === undefined ? [96, 64, 96] : w.size;
     let goodSize = [96, 64, 96];
@@ -148,8 +157,9 @@
       size: goodSize,
       terrain,
       seed: Math.round(num(w.seed, 1, 0, 999999, 'world.seed')),
-      clearing: num(w.clearing, 22, 0, 80, 'world.clearing'),
+      clearing: num(w.clearing, map ? 12 : 22, 0, 80, 'world.clearing'),
       trees: num(w.trees, 0.5, 0, 1, 'world.trees'),
+      ...(map ? { map } : {}),
     };
 
     const rawParts = raw.parts === undefined ? [] : raw.parts;
@@ -194,17 +204,32 @@
 
   // Reads an AI's answer. js/read.js finds the JSON in it and repairs small slips, then it is checked like any other idea.
   // With a current idea, the answer may hold only the changes to it.
-  function parse(answer, current = null) {
-    const source = String(answer);
-    if (source.length > LIMIT.text) return { ok: false, errors: ['That is too long. An idea can be up to 2 MB.'], notes: [] };
-    const { raw, error, cut, notes } = BS.readAnswer(source);
-    if (error) return { ok: false, unread: true, cut, errors: [error], notes: [] };
+  // With a world, the answer is built on that one, whatever world it asks for.
+  function parse(answer, current = null, world = null) {
+    const { raw: sent, notes, refused } = readRaw(answer);
+    if (refused) return refused;
+    const changes = current && BS.isChange(sent, current);
+    let raw = sent;
+    if (world && isObject(sent) && (!changes || isObject(sent.world))) {
+      raw = { ...sent, world: BS.keepWorld(world, sent.world) };
+      if (isObject(sent.world) && sent.world.terrain !== undefined && sent.world.terrain !== world.terrain) notes.push('Your world was kept. To change it, press World.');
+      if (!changes && !text(sent.name, 80)) raw.name = current ? current.name : 'My build';
+    }
     const withNotes = (result) => ({ ...result, notes: notes.concat(result.notes) });
-    if (current && BS.isChange(raw, current)) return withNotes(BS.applyChange(raw, current));
+    if (changes) return withNotes(BS.applyChange(raw, current));
     if (isObject(raw) && raw.change === true) return { ok: false, errors: ['This only holds changes to another build. Open that build, press "Build with AI" and paste it there.'], notes: [] };
     return withNotes(check(raw, { swap: true }));
   }
 
+  // Finds the JSON in an answer. Returns { raw, notes }, or { refused } with what to tell the person.
+  function readRaw(answer) {
+    const source = String(answer);
+    if (source.length > LIMIT.text) return { refused: { ok: false, errors: ['That is too long. An idea can be up to 2 MB.'], notes: [] } };
+    const { raw, error, cut, notes } = BS.readAnswer(source);
+    return error ? { refused: { ok: false, unread: true, cut, errors: [error], notes: [] } } : { raw, notes };
+  }
+
   BS.check = check;
   BS.parse = parse;
+  BS.readRaw = readRaw;
 })();

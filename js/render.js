@@ -316,10 +316,10 @@
     draw(pose, night, marks = true) {
       const { gl, canvas } = this, ratio = Math.min(window.devicePixelRatio || 1, 2);
       const width = Math.max(1, Math.round(canvas.clientWidth * ratio)), height = Math.max(1, Math.round(canvas.clientHeight * ratio));
-      if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
-      gl.viewport(0, 0, width, height);
+      if (canvas.isConnected && (canvas.width !== width || canvas.height !== height)) { canvas.width = width; canvas.height = height; }
+      gl.viewport(0, 0, canvas.width, canvas.height);
 
-      const { eye, yaw, pitch } = pose, cp = Math.cos(pitch), aspect = width / height;
+      const { eye, yaw, pitch } = pose, cp = Math.cos(pitch), aspect = canvas.width / canvas.height;
       const f = [-cp * Math.sin(yaw), -Math.sin(pitch), -cp * Math.cos(yaw)];
       const r = [Math.cos(yaw), 0, -Math.sin(yaw)];
       const u = [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]];

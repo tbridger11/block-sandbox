@@ -8,6 +8,7 @@ Describe a build to any AI and see it in 3D, in your browser. There is nothing t
   <img src="images/demo.gif" alt="Block Sandbox in use: flying past a mountain temple and a giant treehouse, turning a written idea into a cabin, AI Eyes marking mistakes in red, materials lists, building layer by layer, the video tour, and lanterns at night" width="720">
 </p>
 
+- **World first, then the build**: pick one of 11 ready-made worlds, or have an AI copy yours from a screenshot
 - **AI Eyes**, which measures each build, marks the mistakes in red and tells the AI how to fix them
 - Walk-around 3D view with day, night and a layer-by-layer slider
 - A video tour of every build
@@ -46,11 +47,17 @@ The same build always gets the same result, because the checks are geometry and 
 
 **With any AI chat, free ones included**
 
-1. Press **New idea** and describe it. The **Build with AI** box opens by itself.
-2. Press **Copy prompt**, paste it into the chat and send it.
+*Step 1, the world.* Press **New idea** and pick one of the ready-made worlds. Or press **Use a screenshot of my world**, copy the prompt, send it to an AI chat together with your screenshot, and paste the answer back. This needs a chat that can see pictures, or you can describe the world in words instead.
+
+*Step 2, the build.*
+
+1. Press **Build with AI**, say what you want, and press **Copy prompt**.
+2. Paste it into the chat and send it.
 3. Copy the whole answer, paste it into the box, then press **Check and build**.
 
-Use the copy button on the chat's code block for step 3. Small slips such as curly quotes or a missing comma are repaired for you, and blocks that do not exist are swapped for the closest one or left out. If something bigger is wrong, you get a ready-made message to send back to the AI. To change a build later, press **Build with AI** and say what should change.
+The prompt tells the AI where the land is level, how high it is and where the water starts, so builds stand on the ground. The AI cannot swap your world. Press **World** to change it yourself, and your build stays.
+
+Use the copy button on the chat's code block when you copy an answer. Small slips such as curly quotes or a missing comma are repaired for you, and blocks that do not exist are swapped for the closest one or left out. If something bigger is wrong, you get a ready-made message to send back to the AI. To change a build later, press **Build with AI** and say what should change.
 
 For a change, the AI only sends back the parts that change, and the rest of your build stays as it is. On big builds such as the spruce treehouse, you also tick which parts the AI gets to see in full, which keeps the prompt short enough for free chats.
 
@@ -65,15 +72,17 @@ Try it with `ideas/lakeside-cabin.json`.
 
 - Ideas are saved in this browser only. Clearing your browser data deletes them, so **Export** the ones you want to keep.
 - The page cannot contact any server once it has loaded. The only thing an AI sees is what you paste into it.
+- Your screenshot goes from you to the AI chat, and never into this page. Hide coordinates, server names and player names before you take it.
 - The live version is hosted by GitHub Pages, so GitHub can see that you visited, as with any website. It never gets your ideas.
 - Ideas are plain data and never run as code. Each one is checked before it is built.
 
 ## Under the hood
 
-About 4,300 lines of plain JavaScript with no dependencies and no build step, and a WebGL 2 renderer written for this project.
+About 5,000 lines of plain JavaScript with no dependencies and no build step, and a WebGL 2 renderer written for this project.
 
 ```mermaid
 flowchart LR
+  W[Ready-made world<br>or screenshot] --> B
   A[Your idea] --> B[Prompt made<br>from the code]
   B --> C[Any AI chat]
   C --> D[Repair the JSON]
@@ -91,10 +100,11 @@ flowchart LR
 | Denial of service | Every build has a work limit, so a tiny file cannot freeze or crash the browser | `js/world.js` |
 | Graph search | Connected components and breadth-first search on a 3D grid | `js/inspect.js` |
 | Graphics | Own meshing with hidden faces removed, soft corner shadows, sunlight, texture arrays and shaders | `js/render.js` |
+| Describing land to an AI | The biggest level rectangles on a height map, found in one pass with a stack, plus a small table of heights | `js/worlds.js` |
 | Working with AI models | Prompts generated from the code, small edits instead of whole files, and feedback from measurements | `js/prompt.js`, `js/change.js` |
 | Extending it | Blocks, steps, landscapes and panels are lists that new files add to | `js/core.js` |
 
-94 checks in `tests.html` cover the reader, the checker, the builder, AI Eyes, search and saving, including hostile input. Open the file in a browser to run them.
+105 checks in `tests.html` cover the reader, the checker, the worlds, the builder, AI Eyes, search and saving, including hostile input. Open the file in a browser to run them.
 
 ## Add to it
 
@@ -102,7 +112,7 @@ flowchart LR
 | --- | --- |
 | A block or texture | `js/blocks.js` |
 | A build step, like `box` or `roof` | `js/ops.js`, or `js/ops-big.js`, `js/ops-hall.js` and `js/ops-house.js` for whole buildings |
-| A landscape | a new file in `js/landscapes/`, plus one line in `index.html` and `tests.html` |
+| A landscape or ready-made world | `js/landscapes/presets.js`, or a new file in `js/landscapes/` plus one line in `index.html` and `tests.html` |
 | An example | a new file in `js/examples/` with its own `key`, plus one line in `index.html` and `tests.html` |
 | A check for AI Eyes | `js/inspect.js`, with a test in `js/tests.js` |
 | A button, panel or tool | a new file in `js/features/`, plus one line in `index.html` |

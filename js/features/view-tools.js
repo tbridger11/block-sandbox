@@ -13,7 +13,7 @@
       const reset = el('button', { text: 'Whole build', onclick: () => {
         if (!app.result) return;
         if (app.view.only !== null || app.view.top !== null) { app.view = { only: null, top: null }; app.refresh(); }
-        app.lookAt(app.result.whole, null);
+        app.lookHome();
       } });
       const label = el('output', { text: 'All layers' });
       const slider = el('input', { type: 'range', 'aria-label': 'Show layers up to this height' });

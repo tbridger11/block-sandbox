@@ -140,7 +140,9 @@
   }
 
   // ---- Landscapes. height() gives the top ground block. sea is the water level, or null for none. ----
-  // Optional: cover(x, z) names the top block, rock(x, z) is true for bare cliffs, and decorate(tools) replaces the usual plants and trees.
+  // Optional: cover(x, z, o, steep) names the top block, where steep is the biggest step to the ground beside it. rock(x, z) is true for bare cliffs.
+  // kinds is a list of trees to mix, woods(x, z, o) says how thick the forest is from 0 to 1, and decorate(tools) replaces the usual plants and trees.
+  // sea and kinds can also be functions that get the world's options. Ready-made worlds for the picker go in BS.worlds, see js/landscapes/presets.js.
   function noise(x, z, size, seed) {
     const gx = Math.floor(x / size), gz = Math.floor(z / size);
     const u = smooth(0, 1, x / size - gx), v = smooth(0, 1, z / size - gz);
@@ -164,19 +166,32 @@
   });
   terrains.add('empty', { help: 'no land at all, for floating builds', sea: null, height: () => null });
 
+  const ask = (value, o) => (typeof value === 'function' ? value(o) : value);
+  const BARE = ['stone', 'sand', 'gravel', 'path', 'night_stone'].map(id); // nothing grows here
+  const GREEN = ['grass', 'moss', 'forest_floor'].map(id);
+  // The shortest height of each kind of tree, and how much taller it can get.
+  const TALL = { pine: [8, 6], round: [5, 3], blossom: [5, 3], cherry: [8, 7], bamboo: [6, 7], spruce: [8, 7], mast: [9, 6], giant_spruce: [19, 10], giant_mast: [18, 10] };
+
   function makeLand(world, o) {
     const land = terrains.get(o.terrain), [GRASS, DIRT, STONE, SAND, WATER] = ['grass', 'dirt', 'stone', 'sand', 'water'].map(id);
-    const { ox, oz, w, d } = world, sea = land.sea === null ? -Infinity : land.sea;
+    const { ox, oz, w, d } = world, level = ask(land.sea, o), sea = level === null ? -Infinity : level;
     for (let z = -oz; z < d - oz; z++) for (let x = -ox; x < w - ox; x++) {
       const raw = land.height(x, z, o);
-      if (raw === null) continue;
-      const top = clamp(Math.round(raw), -DEPTH + 1, world.h - DEPTH - 14);
-      world.ground[x + ox + w * (z + oz)] = top;
-      const cover = land.cover ? id(land.cover(x, z)) : GRASS, soil = land.rock && land.rock(x, z) ? 0 : 3;
-      for (let y = -DEPTH; y <= top; y++) world.set(x, y, z, y < top - soil ? STONE : top <= sea ? SAND : y < top ? DIRT : cover);
+      if (raw !== null) world.ground[x + ox + w * (z + oz)] = clamp(Math.round(raw), -DEPTH + 1, world.h - DEPTH - 14);
+    }
+    const steep = (x, z, top) => {
+      let most = 0;
+      for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (x + a >= -ox && x + a < w - ox && z + b >= -oz && z + b < d - oz) most = Math.max(most, Math.abs(world.groundAt(x + a, z + b) - top));
+      return most;
+    };
+    for (let z = -oz; z < d - oz; z++) for (let x = -ox; x < w - ox; x++) {
+      const top = world.groundAt(x, z);
+      if (top < -DEPTH) continue;
+      const cover = land.cover ? id(land.cover(x, z, o, steep(x, z, top))) : GRASS, soil = cover === STONE || (land.rock && land.rock(x, z)) ? 0 : 3, under = cover === SAND ? SAND : DIRT;
+      for (let y = -DEPTH; y <= top; y++) world.set(x, y, z, y < top - soil ? STONE : top <= sea ? SAND : y < top ? under : cover);
       for (let y = top + 1; y <= sea; y++) world.set(x, y, z, WATER);
       const r = hash(x, o.seed + 7, z);
-      if (!land.decorate && top > sea && o.trees > 0 && Math.hypot(x, z) > o.clearing - 4 && r < 0.07) world.set(x, top + 1, z, id(r < 0.008 ? 'red_flower' : r < 0.016 ? 'white_flower' : 'fern'));
+      if (!land.decorate && top > sea && GREEN.includes(cover) && o.trees > 0 && Math.hypot(x, z) > o.clearing - 4 && r < 0.07) world.set(x, top + 1, z, id(r < 0.008 ? 'red_flower' : r < 0.016 ? 'white_flower' : 'fern'));
     }
     if (!o.trees) return;
     const put = (x, y, z, name) => {
@@ -184,13 +199,14 @@
       if (!now || blocks.all()[now].look === 'plant' || name.endsWith('log')) world.set(x, y, z, id(name));
     };
     if (land.decorate) { land.decorate({ world, put, trees: TREES, options: o }); return; }
+    const kinds = ask(land.kinds, o);
     for (let gz = -oz + 4; gz < d - oz - 8; gz += 6) for (let gx = -ox + 4; gx < w - ox - 8; gx += 6) {
       const x = gx + Math.floor(hash(gx, o.seed + 20, gz) * 4), z = gz + Math.floor(hash(gx, o.seed + 21, gz) * 4);
       const top = world.groundAt(x, z);
-      if (top <= sea || top <= -DEPTH || Math.hypot(x, z) < o.clearing + 3 || hash(gx, o.seed + 22, gz) > o.trees) continue;
-      const tall = hash(gx, o.seed + 23, gz);
-      if (hash(gx, o.seed + 24, gz) < 0.65) TREES.pine(put, x, top + 1, z, 8 + Math.floor(tall * 6));
-      else TREES.round(put, x, top + 1, z, 5 + Math.floor(tall * 3));
+      if (top <= sea || top <= -DEPTH || Math.hypot(x, z) < o.clearing + 3 || hash(gx, o.seed + 22, gz) > o.trees * (land.woods ? land.woods(x, z, o) : 1)) continue;
+      if (land.cover && BARE.includes(world.get(x, top, z))) continue;
+      const pick = hash(gx, o.seed + 24, gz), kind = kinds ? kinds[Math.floor(pick * kinds.length)] : pick < 0.65 ? 'pine' : 'round', [low, more] = TALL[kind];
+      TREES[kind](put, x, top + 1, z, low + Math.floor(hash(gx, o.seed + 23, gz) * more));
     }
   }
 
@@ -268,6 +284,7 @@
   }
 
   BS.world = { DEPTH, solid: blocks.all().map((b) => b.id !== 0 && b.look === 'solid') };
+  BS.seaOf = (o) => ask(terrains.get(o.terrain).sea, o); // the top layer of water, or null
   BS.noise = noise; // for landscape files
   BS.treeKinds = Object.keys(TREES);
   BS.build = build;

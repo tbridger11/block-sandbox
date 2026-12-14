@@ -44,6 +44,13 @@
       aspect: () => canvas.clientWidth / Math.max(1, canvas.clientHeight),
       lookAt(box, part, ms) { app.camera.flyTo(BS.bestView(app.result.world, box, part, app.aspect()), ms); },
 
+      // Shows the whole build, or the whole world while nothing is built. A world made from a screenshot is seen from the same side as the picture.
+      lookHome(ms) {
+        if (app.result.parts.length) { app.lookAt(app.result.whole, null, ms); return; }
+        const { w, d } = app.result.world, [, high] = app.record.idea.world.size;
+        app.camera.flyTo({ target: [0, 0, 0], yaw: app.record.idea.world.terrain === 'map' ? 0 : 0.75, pitch: 0.55, dist: Math.max(Math.hypot(w, d) * 0.62 * Math.max(1, 1.3 / app.aspect()), high * 0.8) }, ms);
+      },
+
       open(id, { keepCamera = false } = {}) {
         const record = BS.library.get(id);
         if (!record) return;
@@ -53,7 +60,7 @@
         message.hidden = true;
         BS.emit('open', record);
         try { app.refresh(); } catch (e) { app.toast(e.message); return; } // too big to draw. It can still be deleted
-        if (!keepCamera) app.lookAt(result.whole, null, 0);
+        if (!keepCamera) app.lookHome(0);
         if (result.warnings.length) app.toast(result.warnings.join(' '));
       },
       close() {

@@ -98,7 +98,11 @@
     is(Math.min(...steps), 1);
     is(Math.max(...steps), 6);
   });
-  test('every landscape builds', () => BS.terrains.names().forEach((terrain) => BS.build(BS.check({ name: 'T', world: { terrain, trees: 1, clearing: 5 }, parts: [] }).idea)));
+  test('every landscape builds', () => BS.terrains.names().forEach((terrain) => {
+    const c = BS.check({ name: 'T', world: { terrain, trees: 1, clearing: 5, map: { heights: [[0, 1, 2], [0, 0, 0], [-4, -4, -4]] } }, parts: [] });
+    yes(c.ok, c.errors.join(' '));
+    BS.build(c.idea);
+  }));
   test('the ground is level at y = -1 in the clearing', () => {
     const { world } = BS.build(BS.check({ name: 'T', world: { terrain: 'hills', clearing: 12, seed: 99 }, parts: [] }).idea);
     for (let x = -8; x <= 8; x++) is(world.groundAt(x, x / 2 | 0), -1);
@@ -281,6 +285,90 @@
     const text = BS.guideText();
     [...BS.ops.names(), ...BS.blocks.names()].forEach((n) => yes(text.includes(n), `${n} is missing`));
   });
+
+  // ---- Step one: the world ----
+  const flatMap = (more = {}) => ({ heights: Array(5).fill([0, 0, 0, 0, 0]), ...more });
+  const mapped = (map, more = {}) => { const c = BS.check({ name: 'T', world: { terrain: 'map', trees: 0, map, ...more } }); yes(c.ok, c.errors.join(' ')); return { ...c, ...BS.build(c.idea) }; };
+  const blockAt = (world, x, y, z) => BS.blocks.all()[world.get(x, y, z)].name;
+  test('worlds: every ready-made one is level and dry in the middle', () => BS.worlds.all().forEach(({ title, world: raw }) => {
+    const c = BS.check({ name: title, world: raw });
+    yes(c.ok, c.errors.join(' '));
+    if (raw.terrain === 'empty') return;
+    const { world } = BS.build(c.idea);
+    for (let x = -14; x <= 14; x += 2) for (let z = -14; z <= 14; z += 2) is(`${title} ${world.groundAt(x, z)}`, `${title} -1`);
+  }));
+  test('worlds: a map sets the heights, the ground and the size', () => {
+    const { world, idea: kept } = mapped({ step: 10, heights: [[20, 20, 20, 20, 20], [20, 20, 20, 20, 20], [0, 0, 0, 0, 0], [0, 0, 0, 0, 0], [0, 0, 0, 0, 0]], ground: ['nnnnn', 'nnnnn', 'sssss', 'sssss', 'sssss'] });
+    is(kept.world.size.join(), '40,64,40');
+    is(world.groundAt(0, 15), -1);
+    is(world.groundAt(0, -18), 19);
+    is(blockAt(world, 0, -1, 12), 'sand');
+    is(blockAt(world, 0, 19, -18), 'snow');
+  });
+  test('worlds: low land and places marked as water are under water', () => {
+    const { world } = mapped(flatMap({ sea: -2, heights: [[-8, -8, -8, -8, -8], ...Array(4).fill([0, 0, 0, 0, 0])], ground: ['ggggg', 'ggggg', 'ggggg', 'ggggg', 'wwwww'] }));
+    is(blockAt(world, 0, -3, -16), 'water');
+    is(blockAt(world, 0, -2, -16), 'air');
+    is(blockAt(world, 0, -3, 15), 'water');
+    is(blockAt(world, 0, -1, 0), 'grass');
+  });
+  test('worlds: rows of different lengths are evened out, with a note', () => {
+    const c = mapped({ heights: [[0, 0, 0, 0], [0, 0, 0], '0, 0, 0, 0', [0, 0, 0, 0, 9]], ground: ['gg', ['s', 's', 's', 's'], '?', null], woods: 7 });
+    is(c.idea.world.map.heights.map((r) => r.length).join(), '4,4,4,4');
+    is(c.idea.world.map.ground.join(), 'gggg,ssss,gggg,gggg');
+    yes(c.notes.join(' ').includes('evened out'), 'there was no note');
+  });
+  test('worlds: a saved map reads back the same', () => {
+    const { idea: kept } = mapped({ step: 7, sea: 1.2, heights: [[0.3, 99, -99], [1, 2, 3], [1, 2, 3]], ground: ['wgs', 'ggg', 'rrr'], woods: ['129', '000', '999'], kinds: ['Oak', 'spruce', 'nonsense'] });
+    is(kept.world.map.kinds.join(), 'round,spruce');
+    is(JSON.stringify(BS.check(JSON.parse(JSON.stringify(kept))).idea), JSON.stringify(kept));
+  });
+  test('worlds: broken maps are refused with a reason', () => {
+    const world = (map) => ({ name: 'T', world: { terrain: 'map', map } });
+    refused(world(undefined), 'world.map');
+    refused(world([]), 'world.map');
+    refused(world({ heights: 'high' }), 'heights');
+    refused(world({ heights: [[0, 0, 0], [0, 'x', 0], [0, 0, 0]] }), 'heights[1]');
+    refused(world({ heights: [[0, 0, 0], [0, { toString: 1 }, 0], [0, 0, 0]] }), 'heights[1]');
+    refused(world({ heights: Array(5000).fill([0, 0, 0]) }), 'heights');
+  });
+  test('worlds: a hostile map cannot make a huge world', () => {
+    const { world, idea: kept } = mapped({ step: 1e9, sea: 1e9, heights: Array(33).fill(Array(33).fill(1e9)), ground: Array(33).fill('w'.repeat(1e6)), kinds: ['__proto__', 'constructor', {}] }, { size: [1e9, 1e9, 1e9] });
+    yes(world.cells.length <= 256 * 256 * 148, 'it is too big');
+    yes(JSON.stringify(kept).length < 12000, 'it kept too much');
+    is(kept.world.map.kinds.join(), 'round,pine');
+  });
+  test('worlds: an answer to the world prompt is read, also from its own example', () => {
+    const answer = BS.parseWorld(BS.worldPrompt().match(/\{"name"[^]*?\}\}\}/)[0]);
+    yes(answer.ok, answer.errors.join(' '));
+    is(answer.name, 'Birch bay');
+    BS.build({ world: answer.world, parts: [] });
+    yes(BS.parseWorld(JSON.stringify(flatMap())).ok, 'a map by itself was refused');
+    says(BS.parseWorld('{"name":"House","parts":[]}'), 'no map');
+    says(BS.parseWorld('sorry, I cannot see a picture'), 'no JSON');
+  });
+  test('worlds: the prompt tells where the land is level and where the water is', () => {
+    const { idea: kept } = mapped(flatMap({ step: 10, sea: -2, heights: [...Array(4).fill([3, 3, 3, 3, 3]), [-8, -8, -8, -8, -8]] })), text = BS.promptFor(kept, 'A pier');
+    yes(/Level, dry ground: x -20 to 19, z -20 to \d+ at y = 3/.test(text), 'the level ground is missing');
+    yes(text.includes('surface is at y = -2'), 'the water is missing');
+    yes(text.includes('WHAT I WANT\nA pier'), 'the wish is missing');
+  });
+  test('worlds: the AI cannot swap the world it builds on', () => {
+    const { world } = BS.check({ name: 'T', world: BS.worlds.get('coast').world }).idea, build = [{ op: 'block', at: [0, 0, 0], block: 'gold' }];
+    const r = BS.parse(JSON.stringify({ world: { terrain: 'flat', seed: 9, size: [130, 20, 'x'] }, parts: [{ name: 'A', build }] }), null, world);
+    yes(r.ok, r.errors.join(' '));
+    is(JSON.stringify({ ...r.idea.world, size: 0 }), JSON.stringify({ ...world, size: 0 }));
+    is(r.idea.world.size.join(), '140,80,128'); // only ever more room
+    const next = BS.parse('{"change":true,"world":{"terrain":"empty","size":[999,999,999]},"parts":[{"name":"A","at":[1,0,0]}]}', r.idea, r.idea.world);
+    yes(next.ok, next.errors.join(' '));
+    is(next.idea.world.terrain, 'coast');
+    yes(next.idea.world.size.every((v, k) => v <= [256, 128, 256][k]), 'it is too big');
+  });
+  test('worlds: more room leaves the land and its trees where they were', () => ['hills', 'valley', 'blossom'].forEach((name) => {
+    const { world } = BS.check({ name: 'T', world: BS.worlds.get(name).world }).idea;
+    const a = BS.build({ world, parts: [] }).world, b = BS.build({ world: BS.keepWorld(world, { size: [150, 90, 170] }), parts: [] }).world;
+    for (let x = -34; x < 34; x++) for (let z = -34; z < 34; z++) for (let y = -2; y < 30; y++) if (a.get(x, y, z) !== b.get(x, y, z)) throw new Error(`${name} changed at ${x}, ${y}, ${z}`);
+  }));
 
   // ---- AI Eyes ----
   // A house with a floor one above the ground, a person inside, and a doorway if asked for.

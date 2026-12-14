@@ -28,7 +28,7 @@ Write one JSON file in `ideas/`, such as `ideas/stone-lighthouse.json`. Do not c
 ### Rules
 
 - `x` and `z` are 0 in the middle of the world. `y` goes up, and `y = 0` is the first free space above the ground.
-- The ground is level within `clearing` blocks of the middle.
+- The ground is level within `clearing` blocks of the middle, except on `riverside`, `peaks` and `map`.
 - `size` is `[width, height, depth]`: width and depth 32 to 256, height 24 to 128.
 - There are 20 layers of ground below `y = 0`, so cellars and tunnels can go down to `y = -18`.
 - Split the build into parts that make sense alone. Each part gets its own materials list.
@@ -42,7 +42,22 @@ Write one JSON file in `ideas/`, such as `ideas/stone-lighthouse.json`. Do not c
 
 ### Landscapes
 
-`flat`, `hills` (forest around a clearing), `island` (water level at y = -3), `empty` (no land), `riverside` (a fixed river forest made for the spruce treehouse. Its middle is not level, so pick another one for new builds), `peaks` (fixed steep mountains made for the blossom mountain sect. Not level either)
+`flat`, `hills` (forest around a clearing), `island` (water level at y = -3), `empty` (no land), `valley` (a river on the +z side, water level at y = -3), `lake` (on the +z side, y = -2), `coast` (cliffs on the +z side, sea at y = -13), `snowpeaks` (mountains all around), `dunes` (desert), `canyon` (a gorge on the +x side, river at y = -14), `blossom` (cherry trees and ponds, y = -4), `map` (your own land, see below), `riverside` (a fixed river forest made for the spruce treehouse. Its middle is not level, so pick another one for new builds), `peaks` (fixed steep mountains made for the blossom mountain sect. Not level either)
+
+To copy land from a picture or a description, use `map`:
+
+```json
+"world": { "terrain": "map", "clearing": 12, "trees": 1, "map": {
+  "step": 10, "sea": -2,
+  "heights": [[9, 8, 6, 4, 3], [5, 3, 1, 1, 2], [2, 0, 0, 0, 1], [0, 0, 0, 0, -1], [-1, -2, -4, -5, -6]],
+  "ground": ["rnggg", "ggggg", "ggggg", "gggss", "sswww"],
+  "woods": ["00689", "24447", "20002", "10000", "00000"],
+  "kinds": ["round", "spruce"] } }
+```
+
+- The three grids have the same shape, 3 to 33 points each way. The first row is the far side (-z). `step` is the number of blocks between two points, and the world gets its width and depth from it.
+- `heights` are the first free `y` at each point, -18 to 70. `sea` is the same for the water, or `null`.
+- `ground`: g grass, m moss, f forest floor, s sand, n snow, r stone, b night stone, v gravel, d dirt, p path, w water. `woods`: 0 no trees to 9 thick forest. `kinds`: up to 4 kinds of `tree`.
 
 ### Build steps (a `?` means optional)
 
@@ -77,10 +92,11 @@ air, grass, dirt, path, soil, stone, cobble, gravel, sand, snow, water, log, dar
 ## 2. "Add a feature" or "fix this"
 
 - Plain JavaScript, with no build step and no dependencies. It must keep working by double-clicking `index.html`, so use normal scripts, not modules.
-- Add to the lists in `js/core.js` (`BS.blocks`, `BS.ops`, `BS.terrains`, `BS.features`) instead of editing the code that reads them.
+- Add to the lists in `js/core.js` (`BS.blocks`, `BS.ops`, `BS.terrains`, `BS.worlds`, `BS.features`) instead of editing the code that reads them.
 - New features go in their own file in `js/features/`, with a script line in `index.html`. The `app` object they get is described at the top of `js/app.js`.
 - Ideas are untrusted. `js/read.js` finds and repairs the JSON in an AI's answer, then every field goes through `js/check.js`. Never use `eval`, and never put idea text in `innerHTML`.
 - Keep the content security policy in `index.html`. The page must not contact any server.
 - If you change blocks, steps or landscapes, update the lists in this file. Run `tests.html` in a browser afterwards.
+- The world comes first, then the build. `js/worlds.js` writes the prompt that turns a screenshot into a `map`, and describes the land to the AI that builds on it. An AI's answer may make the world bigger but never swap it.
 - `js/inspect.js` (AI Eyes) measures finished builds. The examples must come out with no problems, and `tests.html` checks that. A new check needs a test for a build it should flag and one it should leave alone.
 - Use original names and textures. Do not add files taken from any game.

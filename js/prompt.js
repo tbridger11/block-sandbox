@@ -10,7 +10,6 @@
   const WHOLE = [
     'SHAPE OF THE JSON',
     '{"format":1,"name":"...","summary":"...","tags":["..."],',
-    ' "world":{"size":[96,64,96],"terrain":"hills","seed":1,"clearing":22,"trees":0.5},',
     ' "parts":[{"name":"Tower","notes":"what it is for","at":[0,0,0],"build":[ steps ]}],',
     ' "tour":[{"part":"Tower","title":"...","text":"...","seconds":5},{"from":[x,y,z],"look":[x,y,z],"title":"...","text":"...","night":true}]}',
   ];
@@ -25,7 +24,7 @@
     '- "build" makes a new part. If the name is already used, it replaces all of that part\'s steps.',
     '- To move a part, send its "name" and a new "at" only.',
     '- "remove" deletes whole parts.',
-    '- You can also send a new "name", "summary", "tags", "world" or "tour". A "tour" must be the full list of stops, like {"part":"Tower","title":"...","text":"...","seconds":5} or with "from":[x,y,z],"look":[x,y,z],"night":true in place of "part".',
+    '- You can also send a new "name", "summary", "tags" or "tour". A "tour" must be the full list of stops, like {"part":"Tower","title":"...","text":"...","seconds":5} or with "from":[x,y,z],"look":[x,y,z],"night":true in place of "part".',
   ];
 
   BS.guideText = (changing = false) => [
@@ -42,8 +41,7 @@
     'RULES',
     '- x and z are 0 in the middle of the world. y goes up, and y = 0 is the first free space above the ground, so floors can sit at y = -1 or y = 0.',
     '- There are 20 layers of ground below y = 0, so cellars and tunnels can go down to y = -18.',
-    ...(changing ? [] : ['- World size is [width, height, depth]: width and depth 32 to 256, height 24 to 128.']),
-    '- The ground is level within "clearing" blocks of the middle. Keep builds inside it unless they should meet the hills.',
+    '- THE WORLD at the end is already made, and you build on it. Use its numbers to find level land, and do not make land of your own.',
     '- Split the build into parts that each make sense alone (a room, a bridge, a garden). Each part gets its own materials list.',
     '- "at" moves a whole part, so its steps can use small numbers around 0.',
     '- Later steps and later parts replace earlier ones.',
@@ -64,9 +62,6 @@
     '- A "spiral" from a floor at F to one at N has its center at y = F + 1 and height N - F. Put it after both floors, as it cuts its own hole.',
     '- A "bridge" starts and ends at the y of the floors it joins.',
     ...(changing ? ['- If a house has gaps or roofs that cut into each other, do not patch it. Replace that part with a new "build": one "house" step with the same corners, then its furniture.'] : []),
-    '',
-    'LANDSCAPES',
-    ...(changing ? [BS.terrains.names().join(', ')] : BS.terrains.all().map((t) => `- ${t.name}: ${t.help}`)),
     '',
     'BUILD STEPS',
     'Write each one as JSON, like {"op":"box","from":[0,0,0],"to":[4,0,4],"block":"stone"}. A ? means optional, xyz is a place like [0,0,0], and a name without a colon takes a block.',
@@ -93,7 +88,7 @@
     const built = BS.build(idea).parts, full = idea.parts.filter((p, i) => see.parts.includes(i));
     const rest = idea.parts.map((p, i) => [p, built[i]]).filter((pair, i) => !see.parts.includes(i));
     return [
-      `Name: ${idea.name}`, `World: ${JSON.stringify(idea.world)}`,
+      `Name: ${idea.name}`,
       full.length ? `\nPARTS SHOWN IN FULL\n${full.map((p) => JSON.stringify(shortPart(p))).join('\n')}` : '',
       rest.length ? '\nOTHER PARTS (you cannot see their steps, so use "add" on them and never "build". The space they fill is counted from the middle of the world)' : '',
       ...rest.map(([p, b]) => `- ${p.name}: at [${p.at}], ${b.total ? `fills [${b.min}] to [${b.max}]` : 'empty'}. ${p.notes}`),
@@ -110,14 +105,20 @@
   ].join('\n');
 
   // see: { parts: [numbers of the parts to show in full], tour: true or false }. Without it the AI gets everything.
+  BS.PROMPT_LIMIT = 16000; // longer prompts, in characters, can be too much for a free chat
+  const noLand = ({ world, ...rest }) => rest;
   BS.promptFor = (idea, wish = '', see = null) => {
-    const started = idea.parts.length > 0;
-    return [
+    const started = idea.parts.length > 0, described = Boolean(idea.summary || idea.tags.length);
+    const first = described ? `Name: ${idea.name}\nTags: ${idea.tags.join(', ') || 'none'}\n${idea.summary}` : 'Give it a good name yourself.';
+    const write = (land) => [
       BS.guideText(started), '',
       started ? 'CURRENT BUILD' : 'THE IDEA TO BUILD',
-      !started ? `Name: ${idea.name}\nTags: ${idea.tags.join(', ') || 'none'}\nLandscape: ${idea.world.terrain}\n${idea.summary}` : see ? outline(idea, see) : JSON.stringify(BS.shortIdea(idea)),
-      wish.trim() ? `\n${started ? 'WHAT I WANT CHANGED' : 'ALSO'}\n${wish.trim()}` : '',
+      !started ? first : see ? outline(idea, see) : JSON.stringify(noLand(BS.shortIdea(idea))),
+      wish.trim() ? `\n${started ? 'WHAT I WANT CHANGED' : described ? 'ALSO' : 'WHAT I WANT'}\n${wish.trim()}` : '',
+      '', `THE WORLD (already made)\n${land}`,
       '', started ? 'Make that change now. Return only one ```json code block with "change":true and the parts that change.' : 'Build this now. Return only one ```json code block.',
     ].join('\n');
+    const versions = [2, 1, 0].map((detail) => write(BS.landFacts(idea.world, detail)));
+    return versions.find((text) => text.length < BS.PROMPT_LIMIT) || versions[2];
   };
 })();

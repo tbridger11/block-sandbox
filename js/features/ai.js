@@ -1,8 +1,9 @@
-// Connects any AI chat by copy and paste, in three steps: say what you want, copy the prompt out, paste the answer back.
+// Step two: builds on the world that was picked, with any AI chat.
+// It works by copy and paste: say what you want, copy the prompt out, paste the answer back.
 (function () {
   'use strict';
   const { el } = BS;
-  const BIG = 16000; // prompts longer than this many characters can be too much for a free chat
+  const BIG = BS.PROMPT_LIMIT;
 
   BS.features.add('ai', {
     init(app) {
@@ -12,8 +13,8 @@
       app.buildWithAI = (fix = null) => {
         const target = app.record;
         if (!target) return;
-        const { idea } = target, started = idea.parts.length > 0;
-        const wish = el('textarea', { rows: 3, maxlength: 2000, placeholder: started ? 'Add a balcony to the top floor' : 'Anything to add? You can leave this empty' });
+        const { idea } = target, started = idea.parts.length > 0, vague = !started && !idea.summary;
+        const wish = el('textarea', { rows: 3, maxlength: 2000, placeholder: started ? 'Add a balcony to the top floor' : vague ? 'A lighthouse on the shore, with a spiral staircase and a keeper’s cottage…' : 'Anything to add? You can leave this empty' });
         const answer = el('textarea', { rows: 6, placeholder: 'Paste the whole answer here', spellcheck: 'false' });
         const asNew = el('input', { type: 'checkbox' });
         const problems = el('div', { role: 'alert' });
@@ -31,13 +32,13 @@
         if (picker) { picker.addEventListener('change', showSize); showSize(); }
 
         const copy = el('button', { class: 'main', text: 'Copy prompt', onclick: async () => {
-          if (started && !wish.value.trim()) { wish.focus(); problems.replaceChildren(el('p', { class: 'problem', text: 'Say what you want changed first.' })); return; }
+          if ((started || vague) && !wish.value.trim()) { wish.focus(); problems.replaceChildren(el('p', { class: 'problem', text: started ? 'Say what you want changed first.' : 'Say what you want to build first.' })); return; }
           problems.replaceChildren();
           await app.copy(BS.promptFor(idea, wish.value, see()), 'Prompt copied.');
           copy.textContent = 'Copied. Copy again';
         } });
         const build = () => {
-          const result = BS.parse(answer.value, started ? idea : null);
+          const result = BS.parse(answer.value, started ? idea : null, idea.world);
           if (!result.ok) {
             problems.replaceChildren(el('p', { class: 'problem', text: result.unread ? 'That answer could not be read:' : 'Nearly there. The AI got these things wrong:' }),
               el('ul', {}, result.errors.map((text) => el('li', { text }))),
@@ -60,9 +61,9 @@
           send('Same chat', () => BS.fixMessage(idea, app.result, fix)),
           send('New chat', () => { const words = BS.problemText(idea, app.result, fix); return BS.promptFor(idea, words, BS.promptFor(idea, words).length > BIG ? broken() : null); }));
         const step = (title, ...rest) => el('li', {}, el('strong', { text: title }), ...rest);
-        const box = app.dialog(fix ? `Fix “${idea.name}” with AI` : `Build “${idea.name}” with AI`, el('div', { class: 'form' },
+        const box = app.dialog(fix ? `Fix “${idea.name}” with AI` : started ? `Build “${idea.name}” with AI` : 'Step 2: build on it', el('div', { class: 'form' },
           el('ol', { class: 'steps' },
-            fix ? null : step(started ? 'What should change?' : 'Anything else it should know?', wish),
+            fix ? null : step(started ? 'What should change?' : vague ? `What should stand on “${BS.worldTitle(idea.world)}”?` : 'Anything else it should know?', wish),
             pickable ? step('Tick the parts you want changed', el('p', { class: 'quiet', text: 'The AI sees those in full, and a short outline of the rest.' }), picker, size) : null,
             fix ? step('Copy the fix message, then paste it into your AI chat and send it', el('p', { class: 'quiet', text: 'Use “Same chat” for the one that made this build. “New chat” is longer, as it explains everything first.' }), copyFix)
               : step('Copy the prompt, then paste it into any AI chat and send it', copy),
