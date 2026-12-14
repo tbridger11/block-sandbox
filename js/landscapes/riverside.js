@@ -46,7 +46,7 @@
   }
 
   terrains.add('riverside', {
-    help: 'a fixed spruce forest on a river bend with a tall mound, for the spruce treehouse. The middle is not level, so pick another landscape for new builds',
+    help: 'a fixed spruce forest on a river bend with a tall mound, for the spruce treehouse. The middle is not level, so not for new builds',
     sea: SEA - LEVEL,
     height: (x, z) => height(x + MIDDLE[0], z + MIDDLE[1]) - LEVEL,
     cover(wx, wz) {

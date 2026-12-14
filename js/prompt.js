@@ -2,7 +2,8 @@
 (function () {
   'use strict';
   const describe = (name, f) => {
-    const kinds = { point: '[x,y,z]', points: '[[x,y,z],...]', block: 'block', flag: 'true/false', steps: '[steps]', number: `${f.min}-${f.max}`, choice: (f.options || []).join('|') };
+    if (f.type === 'block') return `${name}${f.default === undefined ? '' : '?'}`; // the most common kind, so it goes without saying
+    const kinds = { point: 'xyz', points: '[xyz,xyz,...]', flag: 'true/false', steps: '[steps]', number: `${f.min}-${f.max}`, choice: (f.options || []).join('|') };
     return `${name}${f.default === undefined ? '' : '?'}: ${kinds[f.type]}`;
   };
 
@@ -20,11 +21,11 @@
     ' "parts":[{"name":"Tower","add":[ steps ]},',
     '          {"name":"Garden","notes":"what it is for","at":[0,0,0],"build":[ steps ]}],',
     ' "remove":["Old shed"]}',
-    '- "add" puts extra steps at the end of a part that exists. Best for small changes. Its steps are counted from that part\'s own "at". To take something away, add a step with block "air".',
+    '- "add" puts extra steps at the end of a part that exists. Its steps are counted from that part\'s own "at". To take something away, add a step with block "air".',
     '- "build" makes a new part. If the name is already used, it replaces all of that part\'s steps.',
     '- To move a part, send its "name" and a new "at" only.',
-    '- "remove" deletes whole parts. Leave it out if there are none.',
-    '- You can also send a new "name", "summary", "tags", "world" or "tour". A "tour" must be the full list of stops, like {"part":"Tower","title":"...","text":"...","seconds":5} or {"from":[x,y,z],"look":[x,y,z],"title":"...","text":"...","night":true}.',
+    '- "remove" deletes whole parts.',
+    '- You can also send a new "name", "summary", "tags", "world" or "tour". A "tour" must be the full list of stops, like {"part":"Tower","title":"...","text":"...","seconds":5} or with "from":[x,y,z],"look":[x,y,z],"night":true in place of "part".',
   ];
 
   BS.guideText = (changing = false) => [
@@ -36,32 +37,42 @@
     '- Always use a ```json code block. Outside one, copying breaks the JSON.',
     '- Write complete, valid JSON: straight double quotes around every name and text, no comments, no trailing commas.',
     '- Never shorten with "..." or "same as before". Where the shape above says steps, write the real steps.',
-    '- If it would be very long, use fewer steps. "repeat", "room", "tower" and "hall" do a lot in one step. A finished small build is better than a cut off big one.',
+    '- If it would be very long, use fewer steps. "repeat", "house", "room", "tower" and "hall" do a lot in one step. A small finished build beats a cut off big one.',
     '',
     'RULES',
     '- x and z are 0 in the middle of the world. y goes up, and y = 0 is the first free space above the ground, so floors can sit at y = -1 or y = 0.',
     '- There are 20 layers of ground below y = 0, so cellars and tunnels can go down to y = -18.',
-    '- World size is [width, height, depth]: width and depth 32 to 256, height 24 to 128.',
+    ...(changing ? [] : ['- World size is [width, height, depth]: width and depth 32 to 256, height 24 to 128.']),
     '- The ground is level within "clearing" blocks of the middle. Keep builds inside it unless they should meet the hills.',
     '- Split the build into parts that each make sense alone (a room, a bridge, a garden). Each part gets its own materials list.',
     '- "at" moves a whole part, so its steps can use small numbers around 0.',
     '- Later steps and later parts replace earlier ones.',
     '- "block" can be one name, or a list to mix at random, like ["stone_bricks","cobble"].',
-    '- "tour" is optional. Without it the viewer makes its own. A tour camera inside a room needs to be in empty space.',
+    ...(changing ? [] : ['- "tour" is optional. Without it the viewer makes its own. A tour camera inside a room needs to be in empty space.']),
     '- A floor at y = 0 fills y = 0, so doorways, furniture, people and animals inside start at y = 1.',
-    '- Give every building its own ground. Work out where each one starts and ends (its "at" plus its corners), and leave 5 free blocks between buildings, squares and paths. Roofs stick out 2 blocks.',
-    '- Nothing should float. Posts must go all the way from the floor up to the roof they hold, so use "line" or "box" for them.',
+    '- Give every building its own ground. Work out where each one starts and ends ("at" plus its corners), and leave 5 free blocks between them, as roofs stick out 2.',
+    '- Nothing should float. Posts go all the way from the floor up to the roof they hold.',
     '- Make railings and fences with "box" or "line" so they have no gaps, and close every open side of a balcony or deck.',
     '- Before you answer, check that you did everything that was asked, and that each doorway goes through the wall and not next to it.',
-    '- Aim for depth: corner posts, roof overhangs, windows, lanterns and furniture. Plain boxes look dull.',
+    '- Aim for depth: corner posts, roof overhangs, windows, lanterns and furniture.',
+    '',
+    'JOINING LAYERS (this goes wrong most often)',
+    '- Make every house, inn or manor with one "house" step that lists all its wings in "boxes". It joins the walls, floors, stairs and roofs. Wings made of separate "room", "walls" or "roof" steps cut into each other.',
+    '- "house", "room", "tower" and "hall" already have a floor, walls and a roof. Do not add a "roof" to them or let two of them overlap. Furnish them afterwards.',
+    '- By hand, work out the levels first. Both corners count, so walls from y = 1 to y = 4 are 4 high. Floor at F, walls from F + 1 to T, next floor at T + 1.',
+    '- A "roof" has the same x and z as the walls and starts at y = T + 1 - overhang. Give "ends" to close its triangles.',
+    '- A "spiral" from a floor at F to one at N has its center at y = F + 1 and height N - F. Put it after both floors, as it cuts its own hole.',
+    '- A "bridge" starts and ends at the y of the floors it joins.',
+    ...(changing ? ['- If a house has gaps or roofs that cut into each other, do not patch it. Replace that part with a new "build": one "house" step with the same corners, then its furniture.'] : []),
     '',
     'LANDSCAPES',
-    ...BS.terrains.all().map((t) => `- ${t.name}: ${t.help}`),
+    ...(changing ? [BS.terrains.names().join(', ')] : BS.terrains.all().map((t) => `- ${t.name}: ${t.help}`)),
     '',
-    'BUILD STEPS (a ? means optional)',
-    ...BS.ops.all().map((o) => `- {"op":"${o.name}", ${Object.entries(o.fields).map(([n, f]) => describe(n, f)).join(', ')}}  ${o.help}`),
+    'BUILD STEPS',
+    'Write each one as JSON, like {"op":"box","from":[0,0,0],"to":[4,0,4],"block":"stone"}. A ? means optional, xyz is a place like [0,0,0], and a name without a colon takes a block.',
+    ...BS.ops.all().map((o) => `- ${o.name} {${Object.entries(o.fields).map(([n, f]) => describe(n, f)).join(', ')}} ${o.help}`),
     '',
-    `BLOCKS (only these names exist)\n${BS.blocks.names().join(', ')}`,
+    `BLOCKS (only these names exist)\n${BS.blocks.names().join(' ')}`,
   ].join('\n');
 
   // Leaves out everything that is set to its default, to keep prompts short.

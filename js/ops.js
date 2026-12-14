@@ -42,7 +42,7 @@
   });
 
   ops.add('walls', {
-    help: 'the four sides of a box, with no floor or ceiling. corners sets a different block for the corner posts',
+    help: 'the four sides of a box, with no floor or ceiling. corners is the block for the corner posts',
     fields: { from: point(), to: point(), block: block(), corners: block(null) },
     run(o, { put }) {
       const [a, b] = sort(o.from, o.to);
@@ -111,7 +111,7 @@
   });
 
   ops.add('spiral', {
-    help: 'spiral stairs climbing one block per step around center, with the space above each step cleared. start is the angle of the bottom step, or end fixes the angle of the top step (0 is +x, 90 is +z). rail adds an outside railing with lanterns',
+    help: 'spiral stairs climbing one block per step around center, with the space above cleared. start is the angle of the bottom step, or end that of the top step (0 is +x, 90 is +z). rail adds a railing with lanterns',
     fields: { center: point(), radius: number(2, 24), height: number(2, 80), width: number(1, 6, 2), block: block(), start: number(0, 360, 0), end: number(0, 360, null), rail: block(null) },
     run(o, { put, fill }) {
       const [cx, cy, cz] = o.center, turn = 1.45 / (o.radius - 0.6), treads = new Map(), high = Math.round(o.height);
@@ -137,7 +137,7 @@
   });
 
   ops.add('bridge', {
-    help: 'a walkway or ramp between two points. sag makes it hang in the middle, edge is the block along both sides, rail goes on top of the edge, lamps puts lantern posts every so many blocks (0 for none), and the space above is cleared',
+    help: 'a walkway or ramp between two points. sag makes it hang in the middle, edge is the block along both sides, rail goes on top of that, lamps is the distance between lantern posts (0 for none), and the space above is cleared',
     fields: { from: point(), to: point(), width: number(1, 15, 3), block: block(), edge: block(null), rail: block(null), lamps: number(0, 30, 0), sag: number(0, 12, 0) },
     run(o, { put, fill }) {
       const dx = o.to[0] - o.from[0], dz = o.to[2] - o.from[2], long = Math.hypot(dx, dz);
@@ -181,13 +181,13 @@
   });
 
   ops.add('tree', {
-    help: 'a whole tree. at is the bottom of the trunk. The giant kinds have a trunk two blocks thick. Leaves never replace other blocks',
+    help: 'a whole tree. at is the bottom of the trunk. The giant kinds have a trunk two blocks thick',
     fields: { at: point(), kind: choice(BS.treeKinds, 'pine'), height: number(4, 50, 9) },
     run: (o, { put, fill, trees }) => trees[o.kind]((x, y, z, name) => (name.endsWith('log') ? put : fill)(x, y, z, name), ...o.at, Math.round(o.height)),
   });
 
   ops.add('scatter', {
-    help: 'drops blocks at random on the bare ground inside the rectangle from..to (y is ignored). chance is 0 to 1',
+    help: 'drops blocks at random on the bare ground inside the rectangle from..to (y is ignored)',
     fields: { from: point(), to: point(), block: block(), chance: number(0, 1, 0.1) },
     run(o, { put, ground, empty }) {
       const [a, b] = sort(o.from, o.to);

@@ -46,6 +46,58 @@
       built([step]);
     });
   });
+  const eyes = (parts, world = { terrain: 'flat', trees: 0 }) => {
+    const c = BS.check({ name: 'Test', world, parts: parts.map((build, i) => ({ name: 'ABC'[i], build })) });
+    yes(c.ok, c.errors.join(' '));
+    const result = BS.build(c.idea);
+    return { idea: c.idea, result, report: BS.inspect(c.idea, result) };
+  };
+  const kinds = (parts, world) => eyes(parts, world).report.problems.map((p) => p.kind).join();
+
+  // Lets air in from the top corner of the world, and says where it gets into a section of a house. There should be no such place.
+  function leak(steps, boxes) {
+    const { world } = built(steps), { w, d, h, cells } = world, layer = w * d, seen = new Uint8Array(cells.length), queue = [cells.length - 1];
+    seen[queue[0]] = 1;
+    for (let n = 0; n < queue.length; n++) {
+      const i = queue[n], x = i % w, z = Math.floor(i / w) % d, y = Math.floor(i / layer);
+      const go = (j, ok) => { if (ok && !seen[j] && !cells[j]) { seen[j] = 1; queue.push(j); } };
+      go(i - 1, x > 0); go(i + 1, x < w - 1); go(i - w, z > 0); go(i + w, z < d - 1); go(i - layer, y > 0); go(i + layer, y < h - 1);
+    }
+    for (let n = 0; n < boxes.length; n += 2) for (let x = boxes[n][0] + 1; x < boxes[n + 1][0]; x++) for (let z = boxes[n][2] + 1; z < boxes[n + 1][2]; z++) for (let y = boxes[n][1] + 1; y <= boxes[n + 1][1] + 1; y++) {
+      if (seen[world.index(x, y, z)]) return `${x},${y},${z}`;
+    }
+    return '';
+  }
+  const HOUSES = {
+    'one section': [[-6, 0, -4], [6, 5, 4]],
+    'a low wing and a small one': [[-8, 0, -5], [8, 10, 5], [2, 0, 5], [8, 5, 13], [-8, 0, 5], [-3, 5, 10]],
+    'a higher section at the end': [[-8, 0, -5], [8, 5, 5], [8, 0, -4], [15, 10, 4]],
+    'a cross': [[-10, 0, -4], [10, 5, 4], [-4, 0, -9], [4, 9, 9]],
+    'a wing on a wing': [[-6, 0, -5], [8, 6, 7], [1, 0, 7], [6, 6, 16], [1, 0, 16], [8, 5, 21]],
+    'walls side by side': [[-6, 0, -5], [6, 8, 5], [7, 0, -3], [13, 5, 3]],
+    'three roofs in one corner': [[-7, 0, -6], [5, 9, 4], [-2, 0, -10], [5, 5, -2], [-7, 0, -11], [-3, 8, -3]],
+  };
+  Object.entries(HOUSES).forEach(([name, boxes]) => {
+    test(`a house has no gaps: ${name}`, () => is(leak([{ op: 'house', boxes, door: 'none' }], boxes), ''));
+    test(`you can walk through a house: ${name}`, () => {
+      const people = boxes.filter((c, n) => n % 2 === 0).map((a, n) => ({ op: 'block', at: [a[0] + 2, a[1] + 1, Math.round((a[2] + boxes[n * 2 + 1][2]) / 2)], block: 'villager' }));
+      is(eyes([[{ op: 'house', boxes }, ...people]]).report.problems.map((p) => p.title).join(), '');
+    });
+  });
+  test('the gap test does find a gap', () => yes(leak([{ op: 'house', boxes: HOUSES['a cross'], door: 'none' }, { op: 'block', at: [0, 2, 9], block: 'air' }], HOUSES['a cross']), 'it found nothing'));
+  test('a house with half a section says so', () => yes(BS.check(idea([{ op: 'house', boxes: [[0, 0, 0], [6, 5, 6], [9, 0, 9]] }])).notes.join().includes('two corners'), 'there was no note'));
+  test('a roof placed as the prompt says sits on its walls', () => {
+    for (const overhang of [0, 1, 2]) for (const style of ['gable', 'pyramid']) is(leak([
+      { op: 'box', from: [-5, 0, -4], to: [5, 0, 4], block: 'planks' }, { op: 'walls', from: [-5, 1, -4], to: [5, 4, 4], block: 'planks' },
+      { op: 'roof', from: [-5, 5 - overhang, -4], to: [5, 5 - overhang, 4], block: 'slate_tiles', style, overhang, ends: 'plaster' }], [[-5, 0, -4], [5, 4, 4]]), '');
+  });
+  test('spiral stairs placed as the prompt says end level with the next floor', () => {
+    const r = built([{ op: 'box', from: [-6, 0, -6], to: [6, 0, 6], block: 'planks' }, { op: 'box', from: [-6, 6, -6], to: [6, 6, 6], block: 'planks' }, { op: 'spiral', center: [0, 1, 0], radius: 4, height: 6, block: 'stone' }]);
+    const steps = [];
+    for (let y = 0; y < 12; y++) for (let x = -6; x <= 6; x++) for (let z = -6; z <= 6; z++) if (r.world.get(x, y, z) === BS.blocks.get('stone').id) steps.push(y);
+    is(Math.min(...steps), 1);
+    is(Math.max(...steps), 6);
+  });
   test('every landscape builds', () => BS.terrains.names().forEach((terrain) => BS.build(BS.check({ name: 'T', world: { terrain, trees: 1, clearing: 5 }, parts: [] }).idea)));
   test('the ground is level at y = -1 in the clearing', () => {
     const { world } = BS.build(BS.check({ name: 'T', world: { terrain: 'hills', clearing: 12, seed: 99 }, parts: [] }).idea);
@@ -231,13 +283,6 @@
   });
 
   // ---- AI Eyes ----
-  const eyes = (parts, world = { terrain: 'flat', trees: 0 }) => {
-    const c = BS.check({ name: 'Test', world, parts: parts.map((build, i) => ({ name: 'ABC'[i], build })) });
-    yes(c.ok, c.errors.join(' '));
-    const result = BS.build(c.idea);
-    return { idea: c.idea, result, report: BS.inspect(c.idea, result) };
-  };
-  const kinds = (parts, world) => eyes(parts, world).report.problems.map((p) => p.kind).join();
   // A house with a floor one above the ground, a person inside, and a doorway if asked for.
   const house = (door, x = 0) => [
     { op: 'box', from: [x - 3, 0, -3], to: [x + 3, 0, 3], block: 'planks' }, { op: 'walls', from: [x - 3, 1, -3], to: [x + 3, 3, 3], block: 'plaster' },

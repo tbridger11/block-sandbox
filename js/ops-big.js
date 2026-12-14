@@ -6,7 +6,7 @@
   const SLATE = ['slate_tiles', 'slate_tiles', 'slate_tiles', 'slate_tiles', 'slate_tiles', 'slate_tiles', 'slate_cobble'];
 
   ops.add('room', {
-    help: 'a finished room with floor, posts, windows and a gable roof. from and to are opposite floor corners and the y of from is the floor. height is the wall height, axis is the ridge direction, base is a different bottom row, brace leans supports towards a point below (such as a trunk) and hangs corner lanterns. The walls stand exactly on the from and to edges, starting one block above the floor. Cut doorways afterwards in the wall itself: for a room from [-5,0,-4] to [5,0,4], a doorway in the +z wall is a box of "air" from [0,1,4] to [1,2,4]',
+    help: 'a finished room with floor, posts, windows and a gable roof. from and to are opposite floor corners. height is the wall height, axis the ridge direction, base a different bottom row, and brace leans supports towards a point below, such as a trunk. The walls stand exactly on the from and to edges. Cut doorways afterwards in the wall itself: from [-5,0,-4] to [5,0,4], a doorway in the +z wall is a box of "air" from [0,1,4] to [1,2,4]',
     fields: { from: point(), to: point(), height: number(3, 12, 4), axis: choice(['x', 'z'], 'x'), wall: block('dark_planks'), floor: block('dark_planks'), post: block('dark_log'), trim: block('smooth_log'), base: block(null), window: block('glass'), roof: block(SLATE), edge: block('slate_bricks'), cap: block('slate_slab'), brace: { ...point(), default: null } },
     run(o, { put, fill }) {
       const [a, b] = sort(o.from, o.to), [x0, , z0] = a, [x1, , z1] = b, y = o.from[1], h = Math.round(o.height);
@@ -46,7 +46,7 @@
     octagon: (x, z) => Math.max(Math.abs(x), Math.abs(z), (Math.abs(x) + Math.abs(z)) * 0.72),
   };
   ops.add('tower', {
-    help: 'one round or eight-sided storey: floor, railed deck, windowed walls and a pointed roof that starts at height + 1 above the floor. roof_to is the radius where the roof stops (use a big one to stack another storey on top), steep doubles the roof slope, eave is how far it hangs over',
+    help: 'one round or eight-sided storey: floor, railed deck, windowed walls and a pointed roof that starts at height + 1 above the floor. roof_to is the radius where the roof stops (a big one leaves room for a storey on top), steep doubles the slope, eave is how far it hangs over',
     fields: { center: point(), radius: number(2, 24), height: number(3, 12, 4), shape: choice(['octagon', 'round'], 'octagon'), deck: number(0, 6, 1.6), eave: number(0, 5, 2), roof_to: number(0, 24, 1), steep: flag(), posts: number(4, 32, 8), wall: block('dark_planks'), floor: block('dark_planks'), post: block('dark_log'), trim: block('smooth_log'), base: block(null), window: block('glass'), rail: block('dark_fence'), roof: block(SLATE), edge: block('slate_bricks') },
     run(o, { put, fill }) {
       const [cx, y, cz] = o.center, far = SHAPES[o.shape], r = o.radius, h = Math.round(o.height), posts = Math.round(o.posts);
@@ -82,7 +82,7 @@
   });
 
   ops.add('canopy', {
-    help: 'a tall layered treetop, wide at the bottom and pointed at the top. center is its bottom middle. Leaves never replace other blocks',
+    help: 'a tall layered treetop, wide at the bottom and pointed at the top. center is its bottom middle',
     fields: { center: point(), radius: number(2, 24), height: number(4, 48), block: block('pine_leaves') },
     run(o, { fill }) {
       const [cx, cy, cz] = o.center, n = Math.round(o.height);
@@ -97,7 +97,7 @@
   });
 
   ops.add('roots', {
-    help: 'thick roots spreading from a trunk. radius is the trunk radius, reach is how far they go out, height is how high they climb the trunk',
+    help: 'thick roots spreading from a trunk. radius is that of the trunk, reach is how far they go out, height how high they climb',
     fields: { center: point(), radius: number(1, 12), reach: number(1, 12, 4), height: number(1, 16, 6), count: number(3, 32, 14), block: block('dark_log') },
     run(o, { put, ground }) {
       const count = Math.round(o.count), [cx, , cz] = o.center;
@@ -134,7 +134,7 @@
   });
 
   ops.add('path', {
-    help: 'a path painted onto the ground along a list of points like [x,0,z] (y is ignored). It follows hills, clears plants and stops at water',
+    help: 'a path painted onto the ground along points like [x,0,z] (y is ignored). It follows hills, clears plants and stops at water',
     fields: { points: { type: 'points' }, width: number(1, 9, 3), block: block('path') },
     // AIs sometimes write these points as [x, z, 0]. Two in a row straight above each other make no sense on a path, so that gives it away.
     tidy(o) {

@@ -5,7 +5,7 @@
   const TILES = ['slate_tiles', 'slate_tiles', 'slate_tiles', 'slate_tiles', 'slate_tiles', 'slate_cobble'];
 
   ops.add('hall', {
-    help: 'a finished old Japanese or Chinese style hall: raised floor, posts, paper screens, a veranda and wide tiled roofs with raised corners. from and to are opposite corners of the walls and the y of from is the floor, which should be one above the ground. tiers stacks smaller storeys on top (4 or 5 on a square makes a pagoda, 2 makes a grand hall). top is a gable ridge along axis, or a point. door cuts a doorway in the middle of that side',
+    help: 'a finished old Japanese or Chinese style hall: raised floor, posts, paper screens, a veranda and wide tiled roofs with raised corners. from and to are opposite corners of the walls, at the y of the floor, one above the ground. tiers stacks smaller storeys on top (4 or 5 on a square makes a pagoda, 2 makes a grand hall). top is a gable ridge along axis, or a point. door cuts a doorway in the middle of that side',
     fields: {
       from: point(), to: point(), height: number(3, 10, 4), tiers: number(1, 6, 1), axis: choice(['x', 'z'], 'x'), top: choice(['gable', 'point'], 'gable'), door: choice(['+z', '-z', '+x', '-x', 'none'], '+z'),
       veranda: number(0, 4, 1), eave: number(1, 4, 2), wall: block('plaster'), screen: block('screen'), post: block('dark_log'), floor: block('planks'), deck: block('dark_planks'), roof: block(TILES), edge: block('slate_bricks'), gable: block('plaster'), lamp: block('paper_lantern'),

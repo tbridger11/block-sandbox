@@ -87,7 +87,7 @@
   const level = (x, z) => Math.min(...TERRACES.map((t) => toRect(t, x, z)), ...PEAKS.slice(0, 3).map((p) => Math.hypot(x - p[0], z - p[1]) - p[2]));
 
   terrains.add('peaks', {
-    help: 'fixed steep granite peaks with terraces, a waterfall, cherry trees and a river valley, for the blossom mountain sect. The middle is not level, so pick another landscape for new builds',
+    help: 'fixed steep granite peaks with terraces, a waterfall, cherry trees and a river valley, for the blossom mountain sect. The middle is not level, so not for new builds',
     sea: SEA,
     height,
     rock: (x, z) => steep(x, z) > 1,
