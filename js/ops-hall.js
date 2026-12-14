@@ -70,6 +70,12 @@
             else if (!pointed && inset[k] >= cap && (along ? x === X0 + cap + 1 || x === X1 - cap - 1 : z === Z0 + cap + 1 || z === Z1 - cap - 1)) put(x, level, z, o.gable);
           }
         }
+        // The eaves hang lower than the roof above the walls, so carry the walls up to meet it.
+        const rise = inset.findIndex((v, k) => v <= out && !(inset[k + 1] <= out));
+        for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) {
+          const ex = x === x0 || x === x1, ez = z === z0 || z === z1;
+          if (ex || ez) for (let up = 0; up < rise; up++) fill(x, E + up, z, ex && ez ? o.post : o.wall);
+        }
         for (const x of [X0, X1]) for (const z of [Z0, Z1]) {
           put(x, E + 1, z, o.edge);
           fill(x + (x === X0 ? 1 : -1), E - 1, z + (z === Z0 ? 1 : -1), o.lamp);

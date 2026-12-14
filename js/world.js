@@ -13,6 +13,7 @@
       this.cells = new Uint8Array(w * this.h * d);
       this.owner = new Uint8Array(this.cells.length); // 0 is the land, 1 and up are the parts
       this.ground = new Int16Array(w * d).fill(-DEPTH - 1);
+      this.taken = new Map(); // blocks that one part took from another, for js/inspect.js
     }
     index(x, y, z) {
       const X = x + this.ox, Y = y + this.oy, Z = z + this.oz;
@@ -28,6 +29,16 @@
       this.cells[i] = block;
       this.owner[i] = block ? owner : 0;
       return true;
+    }
+    // Remembers that a block of one part is about to be replaced by a later part.
+    note(i, owner) {
+      const old = this.owner[i];
+      if (!old || old === owner) return;
+      const key = owner * 256 + old;
+      if (!this.taken.has(key)) this.taken.set(key, { count: 0, cells: [] });
+      const t = this.taken.get(key);
+      if (t.cells.length < 20000) t.cells.push(i);
+      t.count++;
     }
     groundAt(x, z) {
       const X = Math.round(x) + this.ox, Z = Math.round(z) + this.oz;
@@ -198,7 +209,9 @@
         spend();
         const gx = Math.round(x + base[0]), gy = Math.round(y + base[1]), gz = Math.round(z + base[2]);
         const name = Array.isArray(names) ? names[Math.floor(hash(gx, gy, gz) * names.length)] : names;
-        if (!world.set(gx, gy, gz, id(name), owner) && name !== 'air') outside++;
+        const i = world.index(gx, gy, gz), block = id(name);
+        if (i >= 0) world.note(i, owner);
+        if (!world.set(gx, gy, gz, block, owner) && name !== 'air') outside++;
       };
       const nameAt = (x, y, z) => { spend(); return blocks.all()[world.get(Math.round(x + base[0]), Math.round(y + base[1]), Math.round(z + base[2]))].name; };
       const tools = {

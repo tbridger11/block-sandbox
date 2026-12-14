@@ -152,7 +152,7 @@
   ] };
   const tower = { name: 'Fire watchtower', notes: 'Someone is always up here at night, looking for smoke.', at: [-66, 0, 77], build: [
     ...[-2, 2].flatMap((x) => [-2, 2].map((z) => box([x, 0, z], [x, 13, z], 'dark_log'))), ...[4, 8].map((y) => ({ op: 'walls', from: [-2, y, -2], to: [2, y, 2], block: 'smooth_log' })), box([-2, 11, -2], [2, 11, 2], 'planks'), { op: 'walls', from: [-2, 12, -2], to: [2, 12, 2], block: 'dark_fence', corners: 'dark_log' },
-    { op: 'roof', from: [-2, 14, -2], to: [2, 14, 2], block: 'slate_tiles', style: 'pyramid', overhang: 1 }, some('war_drum', [0, 12, 0]), some('paper_lantern', [0, 14, 0], [3, 13, 3], [-3, 13, 3]), box([0, 0, 3], [0, 11, 3], 'smooth_log'),
+    { op: 'roof', from: [-2, 14, -2], to: [2, 14, 2], block: 'slate_tiles', style: 'pyramid', overhang: 1 }, some('war_drum', [0, 12, 0]), some('paper_lantern', [0, 15, 0], [3, 13, 3], [-3, 13, 3]), box([0, 0, 3], [0, 11, 3], 'smooth_log'),
   ] };
   const paddy = (z) => [box([-92, -1, z], [-76, -1, z + 11], 'path'), box([-91, -1, z + 1], [-77, -1, z + 10], 'water'), box([-91, 0, z + 1], [-77, 0, z + 10], ['carrots', 'carrots', AIR]), some('villager', [-80, 0, z])];
   const rice = { name: 'Rice fields', notes: 'Flooded fields west of the mountain, with a thatched farmhouse at the end of the path.', build: [
@@ -168,7 +168,7 @@
   const stop = (title, text, from, look, seconds = 5, more = {}) => ({ title, text, seconds, from, look, ...more });
   BS.examples.push({
     key: 'blossom-mountain',
-    edition: 2, // raise this when the landscape or the build changes, so libraries get the new one
+    edition: 3, // raise this when the landscape or the build changes, so libraries get the new one
     name: 'Blossom Mountain sect',
     summary: 'A sword sect on steep granite peaks covered in cherry trees. Clean training grounds sit at its heart, under a great three-roofed temple, with side temples, a forge, a pagoda and a cliff walk around it, and an old Edo style village around the foot of the mountain.',
     tags: ['samurai', 'mountain', 'cherry blossom', 'village'],

@@ -8,7 +8,8 @@
     init(app) {
       app.slots.actions.prepend(el('button', { class: 'main', text: 'Build with AI', onclick: () => app.buildWithAI() }));
 
-      app.buildWithAI = () => {
+      // fix is a report from js/inspect.js. With it, the problems take the place of your own words.
+      app.buildWithAI = (fix = null) => {
         const target = app.record;
         if (!target) return;
         const { idea } = target, started = idea.parts.length > 0;
@@ -18,7 +19,7 @@
         const problems = el('div', { role: 'alert' });
 
         // Big builds only: pick which parts the AI gets in full.
-        const pickable = started && BS.promptFor(idea).length > BIG;
+        const pickable = !fix && started && BS.promptFor(idea).length > BIG;
         const boxes = pickable ? [...idea.parts.map((p) => p.name), 'The tour'].map((name) => ({ name, input: el('input', { type: 'checkbox' }) })) : [];
         const size = el('p', { class: 'quiet', role: 'status' });
         const see = () => (pickable ? { parts: idea.parts.map((p, i) => i).filter((i) => boxes[i].input.checked), tour: boxes[idea.parts.length].input.checked } : null);
@@ -53,12 +54,18 @@
           if (asNew.checked) app.toast(`Saved as a new idea. ${result.changed || ''}`.trim());
           else app.toast(done, { label: 'Undo', run: () => { BS.library.restore(target); app.open(target.id); } });
         };
+        const send = (label, text) => el('button', { class: label === 'Same chat' ? 'main' : '', text: label, onclick: () => app.copy(text(), 'Copied. Paste it into the chat and send it.') });
+        const broken = () => ({ parts: [...new Set(fix.problems.flatMap((p) => p.parts))], tour: false });
+        const copyFix = fix && el('div', { class: 'row' },
+          send('Same chat', () => BS.fixMessage(idea, app.result, fix)),
+          send('New chat', () => { const words = BS.problemText(idea, app.result, fix); return BS.promptFor(idea, words, BS.promptFor(idea, words).length > BIG ? broken() : null); }));
         const step = (title, ...rest) => el('li', {}, el('strong', { text: title }), ...rest);
-        const box = app.dialog(`Build “${idea.name}” with AI`, el('div', { class: 'form' },
+        const box = app.dialog(fix ? `Fix “${idea.name}” with AI` : `Build “${idea.name}” with AI`, el('div', { class: 'form' },
           el('ol', { class: 'steps' },
-            step(started ? 'What should change?' : 'Anything else it should know?', wish),
+            fix ? null : step(started ? 'What should change?' : 'Anything else it should know?', wish),
             pickable ? step('Tick the parts you want changed', el('p', { class: 'quiet', text: 'The AI sees those in full, and a short outline of the rest.' }), picker, size) : null,
-            step('Copy the prompt, then paste it into any AI chat and send it', copy),
+            fix ? step('Copy the fix message, then paste it into your AI chat and send it', el('p', { class: 'quiet', text: 'Use “Same chat” for the one that made this build. “New chat” is longer, as it explains everything first.' }), copyFix)
+              : step('Copy the prompt, then paste it into any AI chat and send it', copy),
             step('Copy the AI’s answer and paste it here', el('p', { class: 'quiet', text: 'Use the copy button in the corner of its code block. Selecting the text by hand can miss some of it.' }), answer)),
           started ? el('label', { class: 'check' }, asNew, 'Keep this build as it is and save the answer as a new idea') : null, problems),
         [el('button', { text: 'Cancel', onclick: () => box.close() }), el('button', { class: 'main', text: 'Check and build', onclick: build })]);

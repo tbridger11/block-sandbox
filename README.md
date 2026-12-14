@@ -6,12 +6,32 @@ Describe a build to any AI and see it in 3D, in your browser. There is nothing t
   <img src="images/demo.gif" alt="Block Sandbox in use: flying past a mountain temple and a giant treehouse, turning a written idea into a cabin, materials lists, building layer by layer, the video tour, and lanterns at night" width="720">
 </p>
 
+- **AI Eyes**, which measures each build, marks the mistakes in red and tells the AI how to fix them
 - Walk-around 3D view with day, night and a layer-by-layer slider
 - A video tour of every build
 - Separate parts, each with its own materials list and block counts
 - A library of your ideas with search, newest first
 
 Two big examples are in the library from the start: a **Spruce treehouse** in a river forest, and the **Blossom Mountain sect**, a sword school on steep peaks with an old village below.
+
+## AI Eyes
+
+An AI writes a build as a list of coordinates and never sees the result. So it puts a hall on top of a well, hangs lanterns in mid-air, and stands villagers inside the floor, and it has no way to notice.
+
+<p align="center">
+  <img src="images/ai-eyes.gif" alt="AI Eyes in use: five problems in a village glow red, one is picked and shown up close, a fix message is copied, and the fixed village has no problems left" width="636">
+</p>
+
+AI Eyes closes that loop. After every build it runs four checks, shows you each problem in 3D, and writes a message with the exact places and a text map of the build. Paste it into your chat, paste the answer back, and only the broken parts change. It works with free chats, as it needs no API key and no picture support.
+
+| Check | How it works |
+| --- | --- |
+| Buildings built through each other | Tracks which part owned each block, and what was lost |
+| Pieces that float | Connected components over up to 9.7 million cells |
+| Rooms nobody can walk into | Breadth-first search from outside, using a person's height and step |
+| People stuck in floors, or standing on nothing | Looks at the blocks around each one |
+
+The same build always gets the same result, because the checks are geometry and not a second AI. They also found real bugs in this repo: roofs that never touched their walls, and spiral stairs whose own railing blocked the steps. [How AI Eyes works](docs/ai-eyes.md) has the algorithms, the numbers and the limits.
 
 ## Start
 
@@ -43,6 +63,34 @@ Try it with `ideas/lakeside-cabin.json`.
 - The page cannot contact any server. The only thing an AI sees is what you paste into it.
 - Ideas are plain data and never run as code. Each one is checked before it is built.
 
+## Under the hood
+
+About 4,300 lines of plain JavaScript with no dependencies and no build step, and a WebGL 2 renderer written for this project.
+
+```mermaid
+flowchart LR
+  A[Your idea] --> B[Prompt made<br>from the code]
+  B --> C[Any AI chat]
+  C --> D[Repair the JSON]
+  D --> E[Check every field]
+  E --> F[Build the blocks]
+  F --> G[Draw in WebGL 2]
+  F --> H[AI Eyes]
+  H -- fix message --> C
+```
+
+| Topic | What is in the code | Where |
+| --- | --- | --- |
+| Untrusted input | An AI's answer is treated like any unknown file: repaired, then checked against an allowlist of steps, blocks and number ranges. It is data and never code | `js/read.js`, `js/check.js` |
+| Content security policy | The page blocks inline scripts and all network connections, so even a bug could not easily send data out | `index.html` |
+| Denial of service | Every build has a work limit, so a tiny file cannot freeze or crash the browser | `js/world.js` |
+| Graph search | Connected components and breadth-first search on a 3D grid | `js/inspect.js` |
+| Graphics | Own meshing with hidden faces removed, soft corner shadows, sunlight, texture arrays and shaders | `js/render.js` |
+| Working with AI models | Prompts generated from the code, small edits instead of whole files, and feedback from measurements | `js/prompt.js`, `js/change.js` |
+| Extending it | Blocks, steps, landscapes and panels are lists that new files add to | `js/core.js` |
+
+67 checks in `tests.html` cover the reader, the checker, the builder and AI Eyes, including hostile input. Open the file in a browser to run them.
+
 ## Add to it
 
 | To add | Where |
@@ -51,6 +99,7 @@ Try it with `ideas/lakeside-cabin.json`.
 | A build step, like `box` or `roof` | `js/ops.js`, or `js/ops-big.js` and `js/ops-hall.js` for whole buildings |
 | A landscape | a new file in `js/landscapes/`, plus one line in `index.html` and `tests.html` |
 | An example | a new file in `js/examples/` with its own `key`, plus one line in `index.html` and `tests.html` |
+| A check for AI Eyes | `js/inspect.js`, with a test in `js/tests.js` |
 | A button, panel or tool | a new file in `js/features/`, plus one line in `index.html` |
 | Another place to save ideas | `store` in `js/library.js` |
 

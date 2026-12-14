@@ -320,7 +320,7 @@
     build: [
       box([46, 7, 59], [55, 7, 61], DECK), box([46, 8, 59], [55, 11, 61], AIR), box([39, 7, 57], [45, 7, 63], DECK), box([39, 8, 57], [45, 12, 63], AIR),
       ...[39, 45].flatMap((x) => [57, 63].map((z) => box([x, 2, z], [x, 10, z], LOG))), some(LOG, [51, 8, 58], [51, 8, 62]), some(FENCE, [51, 9, 58], [51, 9, 62]), some(LAMP, [51, 10, 58], [51, 10, 62]),
-      { op: 'roof', from: [38, 11, 56], to: [46, 11, 64], block: TILE, style: 'pyramid', overhang: 0 }, some('chain', [42, 11, 60]), some(LAMP, [42, 10, 60]),
+      { op: 'roof', from: [38, 11, 56], to: [46, 11, 64], block: TILE, style: 'pyramid', overhang: 0 }, some('chain', [42, 11, 60], [42, 12, 60], [42, 13, 60], [42, 14, 60]), some(LAMP, [42, 10, 60]),
       some(BARREL, [40, 8, 58]), some(CHEST, [41, 8, 58]), some(SEAT, [40, 8, 62], [42, 8, 62]),
     ] };
 

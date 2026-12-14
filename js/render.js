@@ -196,6 +196,15 @@
       o = vec4(c,1.);
     }`;
 
+  // The red glow over problems. w is 1 for the one that was picked.
+  const MARK_VS = `#version 300 es
+    layout(location=0) in vec4 p; uniform mat4 m; out float pick;
+    void main(){ gl_Position = m*vec4(p.xyz,1.); pick = p.w; }`;
+  const MARK_FS = `#version 300 es
+    precision highp float; in float pick; uniform float strong; out vec4 o;
+    void main(){ o = vec4(mix(vec3(1.,.16,.1),vec3(.2,.55,1.),pick), strong*mix(.75,1.,pick)); }`;
+  const MOST_MARKS = 12000;
+
   class Renderer {
     constructor(canvas) {
       const gl = canvas.getContext('webgl2', { antialias: true, alpha: false });
@@ -204,6 +213,12 @@
       this.gl = gl;
       this.blockProgram = this.program(BLOCK_VS, BLOCK_FS);
       this.skyProgram = this.program(SKY_VS, SKY_FS);
+      this.markProgram = this.program(MARK_VS, MARK_FS);
+      this.marks = { vao: gl.createVertexArray(), buffer: gl.createBuffer(), points: 0 };
+      gl.bindVertexArray(this.marks.vao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.marks.buffer);
+      gl.enableVertexAttribArray(0);
+      gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0);
       this.empty = gl.createVertexArray();
       this.indexBuffer = gl.createBuffer();
       this.indexed = 0;
@@ -272,8 +287,33 @@
       }
     }
 
+    // Puts a glowing skin around groups of blocks. picked is the number of the group that stands out.
+    mark(world, groups, picked = null) {
+      const { gl } = this, { w, d, ox, oy, oz } = world, kind = new Map(), data = [];
+      const order = picked === null ? groups : [groups[picked], ...groups];
+      order.forEach((cells, n) => { for (const i of cells) if (kind.size < MOST_MARKS && !kind.has(i)) kind.set(i, picked !== null && n === 0 ? 1 : 0); });
+      for (const [i, pick] of kind) {
+        const spot = [i % w, Math.floor(i / (w * d)), Math.floor(i / w) % d], next = [1, w * d, w];
+        for (const [axis, dir] of SIDES) {
+          if (kind.has(i + next[axis] * dir)) continue;
+          const u = (axis + 1) % 3, v = (axis + 2) % 3;
+          const corners = (dir > 0 ? CORNERS : CORNERS.slice().reverse()).map(([a, b]) => {
+            const p = [0, 0, 0];
+            p[axis] = dir > 0 ? 1.03 : -0.03;
+            p[u] = a ? 1.03 : -0.03;
+            p[v] = b ? 1.03 : -0.03;
+            return [spot[0] + p[0] - ox, spot[1] + p[1] - oy, spot[2] + p[2] - oz, pick];
+          });
+          for (const k of [0, 1, 2, 0, 2, 3]) data.push(...corners[k]);
+        }
+      }
+      this.marks.points = data.length / 4;
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.marks.buffer);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW);
+    }
+
     // pose is { eye, yaw, pitch, fov }. yaw and pitch point from what you look at back to the eye.
-    draw(pose, night) {
+    draw(pose, night, marks = true) {
       const { gl, canvas } = this, ratio = Math.min(window.devicePixelRatio || 1, 2);
       const width = Math.max(1, Math.round(canvas.clientWidth * ratio)), height = Math.max(1, Math.round(canvas.clientHeight * ratio));
       if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
@@ -320,6 +360,23 @@
         gl.drawElements(gl.TRIANGLES, layer.quads * 6, gl.UNSIGNED_INT, 0);
         if (i) { gl.disable(gl.BLEND); gl.depthMask(true); }
       });
+      // Drawn twice: faintly through whatever is in front, then bright where it can be seen.
+      if (marks && this.marks.points) {
+        const { program: glow, spots: at } = this.markProgram;
+        gl.useProgram(glow);
+        gl.uniformMatrix4fv(at.m, false, matrix);
+        gl.bindVertexArray(this.marks.vao);
+        gl.enable(gl.BLEND);
+        gl.depthMask(false);
+        for (const [test, strong] of [[gl.GREATER, 0.3], [gl.LEQUAL, 0.62]]) {
+          gl.depthFunc(test);
+          gl.uniform1f(at.strong, strong);
+          gl.drawArrays(gl.TRIANGLES, 0, this.marks.points);
+        }
+        gl.depthFunc(gl.LESS);
+        gl.depthMask(true);
+        gl.disable(gl.BLEND);
+      }
       gl.bindVertexArray(null);
     }
   }

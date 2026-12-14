@@ -4,6 +4,8 @@
   'use strict';
   const PREFIX = 'block-sandbox:idea:', SEEDED = 'block-sandbox:examples-added';
 
+  const scores = (list) => (Array.isArray(list) ? list.filter((n) => Number.isInteger(n) && n >= 0).slice(-12) : []);
+
   const store = {
     readAll() {
       const out = [];
@@ -12,7 +14,7 @@
         if (!key.startsWith(PREFIX)) continue;
         try {
           const record = JSON.parse(localStorage.getItem(key)), checked = BS.check(record.idea);
-          if (checked.ok) out.push({ id: key.slice(PREFIX.length), idea: checked.idea, saved: Number(record.saved) || 0, pinned: record.pinned === true, original: record.original === true });
+          if (checked.ok) out.push({ id: key.slice(PREFIX.length), idea: checked.idea, saved: Number(record.saved) || 0, pinned: record.pinned === true, original: record.original === true, scores: scores(record.scores) });
         } catch (e) { console.warn('Skipped a saved idea that could not be read:', key); }
       }
       return out;
@@ -74,7 +76,12 @@
     // Saves a checked idea. Give an id to replace that idea, or leave it out to add a new one.
     save(idea, id = newId()) {
       const old = records.get(id);
-      return put({ id, idea, saved: Date.now(), pinned: old ? old.pinned : false });
+      return put({ id, idea, saved: Date.now(), pinned: old ? old.pinned : false, scores: old ? old.scores : [] });
+    },
+    // Keeps how many problems each version had, for js/features/eyes.js.
+    score(id, problems) {
+      const old = records.get(id), before = scores(old.scores);
+      return before[before.length - 1] === problems ? old : put({ ...old, scores: scores([...before, problems]) });
     },
     restore: (record) => put(record),
     pin(id, pinned) { return put({ ...records.get(id), pinned }); },

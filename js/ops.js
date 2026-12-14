@@ -115,8 +115,9 @@
     fields: { center: point(), radius: number(2, 24), height: number(2, 80), width: number(1, 6, 2), block: block(), start: number(0, 360, 0), end: number(0, 360, null), rail: block(null) },
     run(o, { put, fill }) {
       const [cx, cy, cz] = o.center, turn = 1.45 / (o.radius - 0.6), treads = new Map(), high = Math.round(o.height);
+      const wide = Math.max(2, o.width); // steps of one block only meet at their corners, which is too tight to walk
       const first = o.end === null ? (o.start * Math.PI) / 180 : (o.end * Math.PI) / 180 - (high - 1) * turn;
-      for (let y = 0; y < high; y++) for (let t = -0.5; t <= 0.5; t += 0.1) for (let r = o.radius - o.width + 0.6; r <= o.radius; r += 0.5) {
+      for (let y = 0; y < high; y++) for (let t = -0.5; t <= 0.5; t += 0.1) for (let r = o.radius - wide + 0.6; r <= o.radius; r += 0.5) {
         if (y === high - 1 && t > 0) continue;
         const angle = first + (y + t) * turn;
         treads.set(`${Math.round(cx + Math.cos(angle) * r)},${cy + y},${Math.round(cz + Math.sin(angle) * r)}`, true);
@@ -124,11 +125,13 @@
       const cells = [...treads.keys()].map((k) => k.split(',').map(Number));
       for (const [x, y, z] of cells) for (let up = 1; up <= 3; up++) put(x, y + up, z, 'air');
       for (const [x, y, z] of cells) put(x, y, z, o.block);
+      // Narrow stairs turn sharply, so a rail can land on the next step. Leave it out there, or nobody could walk up.
+      const beside = (x, y, z, what) => { if (![1, 2, 3].some((down) => treads.has(`${Math.round(x)},${y - down},${Math.round(z)}`))) fill(x, y, z, what); };
       if (o.rail) for (let y = 0; y < high - 2; y++) for (const t of [-0.35, 0, 0.35]) {
         const angle = first + (y + t) * turn, x = cx + Math.cos(angle) * (o.radius + 0.5), z = cz + Math.sin(angle) * (o.radius + 0.5);
-        fill(x, cy + y, z, o.block);
-        fill(x, cy + y + 1, z, o.rail);
-        if (t === 0 && y % 6 === 3) fill(x, cy + y + 2, z, 'lantern');
+        beside(x, cy + y, z, o.block);
+        beside(x, cy + y + 1, z, o.rail);
+        if (t === 0 && y % 6 === 3) beside(x, cy + y + 2, z, 'lantern');
       }
     },
   });

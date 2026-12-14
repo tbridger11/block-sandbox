@@ -17,7 +17,9 @@
       const search = el('input', { type: 'search', placeholder: 'Search ideas', 'aria-label': 'Search ideas', oninput: draw });
       const list = el('ul', { class: 'ideas' });
       const row = el('div', { class: 'row' }, el('button', { class: 'main', text: 'New idea', onclick: () => edit(null) }));
-      app.slots.library.append(el('h1', { text: 'Block Sandbox' }), search, row, list);
+      const logo = el('a', { class: 'logo', href: 'https://github.com/tbridger11', target: '_blank', rel: 'noopener noreferrer', title: 'tbridger11 on GitHub' },
+        el('img', { src: 'images/logo.png', alt: 'tbridger11 on GitHub', width: 40, height: 40 }));
+      app.slots.library.append(el('div', { class: 'title' }, el('h1', { text: 'Block Sandbox' }), logo), search, row, list);
       app.slots.libraryButtons = row;
 
       function draw() {

@@ -230,6 +230,83 @@
     [...BS.ops.names(), ...BS.blocks.names()].forEach((n) => yes(text.includes(n), `${n} is missing`));
   });
 
+  // ---- AI Eyes ----
+  const eyes = (parts, world = { terrain: 'flat', trees: 0 }) => {
+    const c = BS.check({ name: 'Test', world, parts: parts.map((build, i) => ({ name: 'ABC'[i], build })) });
+    yes(c.ok, c.errors.join(' '));
+    const result = BS.build(c.idea);
+    return { idea: c.idea, result, report: BS.inspect(c.idea, result) };
+  };
+  const kinds = (parts, world) => eyes(parts, world).report.problems.map((p) => p.kind).join();
+  // A house with a floor one above the ground, a person inside, and a doorway if asked for.
+  const house = (door, x = 0) => [
+    { op: 'box', from: [x - 3, 0, -3], to: [x + 3, 0, 3], block: 'planks' }, { op: 'walls', from: [x - 3, 1, -3], to: [x + 3, 3, 3], block: 'plaster' },
+    { op: 'box', from: [x - 3, 4, -3], to: [x + 3, 4, 3], block: 'slate_tiles' }, { op: 'block', at: [x, 1, 0], block: 'villager' },
+    ...(door ? [{ op: 'box', from: [x, 1, 3], to: [x, 2, 3], block: 'air' }] : []),
+  ];
+  const cube = (from, to, block = 'stone') => ({ op: 'box', from, to, block });
+  test('eyes: a normal house has no problems', () => is(kinds([house(true)]), ''));
+  test('eyes: a house without a door is sealed', () => is(kinds([house(false)]), 'sealed'));
+  test('eyes: a doorway of one block is too low', () => is(kinds([[...house(false), cube([0, 1, 3], [0, 1, 3], 'air')]]), 'sealed'));
+  test('eyes: a fence across the doorway blocks it', () => is(kinds([[...house(true), cube([0, 1, 3], [0, 1, 3], 'fence')]]), 'sealed'));
+  test('eyes: a gate in the doorway does not', () => is(kinds([[...house(true), cube([0, 1, 3], [0, 1, 3], 'gate')]]), ''));
+  test('eyes: an empty closed space is not a problem', () => is(kinds([[cube([-3, 0, -3], [3, 5, 3]), cube([-2, 1, -2], [2, 4, 2], 'air')]]), ''));
+  test('eyes: a room in the air needs stairs', () => {
+    const legs = cube([0, 0, -3], [0, 9, -3], 'log'), up = house(true).map((s) => (s.at ? { ...s, at: [s.at[0], s.at[1] + 10, s.at[2]] } : { ...s, from: [s.from[0], s.from[1] + 10, s.from[2]], to: [s.to[0], s.to[1] + 10, s.to[2]] }));
+    is(kinds([[legs, ...up]]), 'sealed');
+    const stairs = Array.from({ length: 10 }, (_, i) => cube([0, i, 13 - i], [0, i, 13 - i]));
+    is(kinds([[legs, ...up, ...stairs]]), '');
+  });
+  test('eyes: spiral stairs with a rail lead up to the next floor', () => {
+    const tower = [cube([-5, 0, -5], [5, 0, 5]), { op: 'walls', from: [-5, 1, -5], to: [5, 9, 5], block: 'plaster' }, cube([-4, 5, -4], [4, 5, 4], 'planks'), cube([-5, 10, -5], [5, 10, 5]), cube([0, 1, 5], [0, 2, 5], 'air'), cube([4, 6, 4], [4, 6, 4], 'bed')];
+    is(kinds([tower]), 'sealed');
+    is(kinds([[...tower, { op: 'spiral', center: [0, 1, 0], radius: 2, height: 5, width: 1, block: 'planks', rail: 'fence' }]]), '');
+  });
+  test('eyes: a fix can move a part and add to it, and then nothing is wrong', () => {
+    const before = eyes([house(true), [...house(true, 2), cube([8, 5, 0], [8, 5, 0], 'lantern')]]);
+    is(before.report.problems.map((p) => p.kind).join(), 'overlap,loose');
+    const fixed = BS.parse(JSON.stringify({ change: true, parts: [{ name: 'B', at: [12, 0, 0] }, { name: 'B', add: [cube([8, 0, 0], [8, 4, 0], 'fence')] }] }), before.idea);
+    yes(fixed.ok, fixed.errors.join(' '));
+    is(BS.inspect(fixed.idea, BS.build(fixed.idea)).total, 0);
+  });
+  test('eyes: a piece in the air floats', () => is(kinds([[cube([0, 5, 0], [3, 5, 3])]]), 'floating'));
+  test('eyes: blocks that meet at a corner hold each other', () => is(kinds([[cube([0, 0, 0], [0, 2, 0]), cube([1, 3, 1], [4, 3, 4])]]), ''));
+  test('eyes: loose lanterns are one problem', () => {
+    const { report } = eyes([[cube([0, 5, 0], [0, 5, 0], 'lantern'), cube([9, 5, 0], [9, 5, 0], 'lantern')]]);
+    is(report.problems.map((p) => p.title).join(), 'Loose lantern in 2 places in “A”');
+    is(report.problems[0].cells.length, 2);
+  });
+  test('eyes: without land, the biggest piece is the build', () => is(kinds([[cube([0, 0, 0], [5, 5, 5]), cube([0, 9, 0], [2, 9, 2])]], { terrain: 'empty' }), 'floating'));
+  test('eyes: people in the floor, in the ceiling and on nothing', () => {
+    is(eyes([[cube([-3, 0, -3], [3, 0, 3]), cube([0, 0, 0], [0, 0, 0], 'villager')]]).report.problems[0].title, 'Villager stuck in “A”');
+    is(eyes([[cube([0, 0, 0], [0, 0, 0], 'villager'), cube([0, 1, 0], [0, 1, 0])]]).report.problems[0].title, 'Villager with a block in the head in “A”');
+    is(eyes([[cube([0, 0, 0], [0, 3, 0]), cube([1, 2, 0], [1, 2, 0], 'sheep')]]).report.problems[0].title, 'Sheep on nothing in “A”');
+  });
+  test('eyes: a building through another one is an overlap', () => {
+    is(kinds([house(true), house(true, 2)]), 'overlap');
+    is(kinds([house(true), house(true, 20)]), '');
+  });
+  test('eyes: a path over a doorstep is not an overlap', () => is(kinds([house(true), [{ op: 'box', from: [0, 0, 3], to: [0, 0, 12], block: 'path' }]]), ''));
+  test('eyes: the fix message has places, the map and the change format', () => {
+    const c = BS.check({ name: 'Test', world: { terrain: 'flat', trees: 0 }, parts: [{ name: 'Lamp', at: [10, 0, 0], build: [cube([1, 5, 2], [1, 5, 2], 'lantern')] }] }), result = BS.build(c.idea);
+    const text = BS.fixMessage(c.idea, result, BS.inspect(c.idea, result));
+    for (const words of ['[11,5,2]', '[1,5,2]', 'A = Lamp', '"change":true']) yes(text.includes(words), `${words} is missing`);
+  });
+  test('eyes: the map shows parts, ground and water', () => {
+    const { idea: i, result } = eyes([[cube([0, 0, 0], [2, 0, 2])]]), rows = BS.textMap(i, result).split('\n');
+    is(rows[3], '    0 ..AAA..');
+  });
+  test('eyes: the fix message for a very broken build stays short', () => {
+    const { idea: i, result, report } = eyes([Array.from({ length: 60 }, (_, n) => cube([(n % 10) * 6 - 30, 5, Math.floor(n / 10) * 6 - 18], [(n % 10) * 6 - 28, 5, Math.floor(n / 10) * 6 - 16]))]);
+    is(report.total, 60);
+    is(report.problems.length, 40);
+    yes(BS.fixMessage(i, result, report).length < 9000, 'it is too long');
+  });
+  test('eyes: the examples have no problems', () => BS.examples.forEach((raw) => {
+    const { idea: i } = BS.check(raw), { problems } = BS.inspect(i, BS.build(i));
+    is(problems.map((p) => `${p.title} ${JSON.stringify(p.box)}`).join('; '), '');
+  }));
+
   const failed = results.filter(([ok]) => !ok).length;
   document.getElementById('total').textContent = failed ? `${failed} of ${results.length} failed` : `All ${results.length} passed`;
   document.getElementById('results').append(...results.map(([ok, name]) => BS.el('li', { text: `${ok ? 'Pass' : 'FAIL'}: ${name}` })));

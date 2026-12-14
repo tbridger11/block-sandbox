@@ -54,7 +54,7 @@
       const clean = alone.idea.parts[i], found = find(parts, clean.name), old = found[0], here = `parts[${i}]`;
       if (found.length > 1) { errors.push(`${here}: ${found.length} parts are called "${clean.name}". Use "remove" on that name, then send them again with different names.`); return; }
       if (!old && !given(p.build)) { errors.push(`${here}: ${missing(clean.name)} Use "build" to make a new part.`); return; }
-      if (given(p.add) && given(p.at) && clean.at.some((v, k) => v !== old.at[k])) { errors.push(`${here}: "add" uses the part's own "at", which is [${old.at.join(', ')}]. Leave "at" out.`); return; }
+      if (given(p.add) && given(p.at) && clean.at.some((v, k) => v !== old.at[k])) { errors.push(`${here}: "add" uses the part's own "at", which is [${old.at.join(', ')}]. Leave "at" out. To move the part as well, list it twice: once with only "at", once with "add".`); return; }
       const next = {
         name: old ? old.name : clean.name,
         notes: old && !given(p.notes) ? old.notes : clean.notes,

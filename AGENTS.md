@@ -35,6 +35,7 @@ Write one JSON file in `ideas/`, such as `ideas/stone-lighthouse.json`. Do not c
 - `at` moves a whole part. Later steps and parts replace earlier ones.
 - `block` is one name, or a list to mix at random, like `["stone_bricks", "cobble"]`.
 - `tour` is optional. Without it there is one stop per part. A camera inside a room must be in empty space.
+- AI Eyes checks every build, so avoid what it flags: parts built through each other, anything that touches nothing, furnished rooms without a way in (doorways are 2 high), and people level with the floor instead of on it.
 - Aim for depth: corner posts, roof overhangs, windows, lanterns and furniture.
 
 ### Landscapes
@@ -78,4 +79,5 @@ air, grass, dirt, path, soil, stone, cobble, gravel, sand, snow, water, log, dar
 - Ideas are untrusted. `js/read.js` finds and repairs the JSON in an AI's answer, then every field goes through `js/check.js`. Never use `eval`, and never put idea text in `innerHTML`.
 - Keep the content security policy in `index.html`. The page must not contact any server.
 - If you change blocks, steps or landscapes, update the lists in this file. Run `tests.html` in a browser afterwards.
+- `js/inspect.js` (AI Eyes) measures finished builds. The examples must come out with no problems, and `tests.html` checks that. A new check needs a test for a build it should flag and one it should leave alone.
 - Use original names and textures. Do not add files taken from any game.

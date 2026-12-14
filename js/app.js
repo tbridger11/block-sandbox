@@ -3,6 +3,7 @@
 //   app.record / app.result   the open idea, and the world built from it
 //   app.open(id)              open an idea          app.refresh()  redraw after changing app.view
 //   app.slots                 places for buttons and panels
+//   app.mark(groups)          make blocks glow red
 //   app.toast, app.dialog     messages and pop-ups
 //   BS.on('open' | 'library' | 'view' | 'grab', fn)   things a feature can listen for
 (function () {
@@ -30,7 +31,7 @@
       redraw() {
         if (waiting) return;
         waiting = true;
-        requestAnimationFrame(() => { waiting = false; renderer.draw(app.pose || app.camera.pose(), app.night); });
+        requestAnimationFrame(() => { waiting = false; renderer.draw(app.pose || app.camera.pose(), app.night, !app.pose); });
       },
       refresh() {
         if (!app.result) return;
@@ -38,6 +39,8 @@
         BS.emit('view');
         app.redraw();
       },
+      // Makes groups of blocks glow red. The tour hides the glow.
+      mark(groups, picked) { renderer.mark(app.result.world, groups, picked); app.redraw(); },
       aspect: () => canvas.clientWidth / Math.max(1, canvas.clientHeight),
       lookAt(box, part, ms) { app.camera.flyTo(BS.bestView(app.result.world, box, part, app.aspect()), ms); },
 

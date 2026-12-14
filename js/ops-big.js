@@ -73,9 +73,10 @@
         });
         level++;
       }
-      for (let i = 0; i < 8; i++) for (let k = 0; k < r * 0.62; k++) {
+      const braces = Math.ceil(r * 0.62);
+      for (let i = 0; i < 8; i++) for (let k = 0; k < braces; k++) {
         const angle = (i * Math.PI) / 4, q = Math.min(2 + k, r);
-        put(cx + Math.cos(angle) * q, y - 2 - (r * 0.62 - k), cz + Math.sin(angle) * q, o.post);
+        put(cx + Math.cos(angle) * q, y - 1 - (braces - k), cz + Math.sin(angle) * q, o.post);
       }
     },
   });

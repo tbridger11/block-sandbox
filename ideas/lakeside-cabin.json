@@ -18,6 +18,7 @@
         { "op": "box", "from": [-5, 1, -1], "to": [-5, 2, 1], "block": "glass" },
         { "op": "box", "from": [0, 0, 4], "to": [0, 2, 4], "block": "air" },
         { "op": "roof", "from": [-5, 4, -4], "to": [5, 4, 4], "block": "clay_tiles", "axis": "x", "overhang": 1, "ends": "planks" },
+        { "op": "line", "from": [-5, 4, 0], "to": [5, 4, 0], "block": "log" },
         { "op": "box", "from": [3, 0, -5], "to": [4, 9, -5], "block": "red_bricks" },
         { "op": "block", "at": [4, 0, -3], "block": "furnace" },
         { "op": "block", "at": [3, 0, -3], "block": "workbench" },
