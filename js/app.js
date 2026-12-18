@@ -3,6 +3,8 @@
 //   app.record / app.result   the open idea, and the world built from it
 //   app.open(id)              open an idea          app.refresh()  redraw after changing app.view
 //   app.slots                 places for buttons and panels
+//   app.changed(x, y, z)      redraw after changing one block of app.result.world
+//   app.preview(cell, block)  show a see-through block at a cell, or hide it with null
 //   app.mark(groups)          make blocks glow red
 //   app.toast, app.dialog     messages and pop-ups
 //   BS.on('open' | 'library' | 'view' | 'grab', fn)   things a feature can listen for
@@ -39,6 +41,8 @@
         BS.emit('view');
         app.redraw();
       },
+      changed(x, y, z) { renderer.update(app.result.world, x, y, z); app.redraw(); },
+      preview(cell, block) { renderer.preview(cell, block); app.redraw(); },
       // Makes groups of blocks glow red. The tour hides the glow.
       mark(groups, picked) { renderer.mark(app.result.world, groups, picked); app.redraw(); },
       aspect: () => canvas.clientWidth / Math.max(1, canvas.clientHeight),

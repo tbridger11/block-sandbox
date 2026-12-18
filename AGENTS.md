@@ -33,6 +33,7 @@ Write one JSON file in `ideas/`, such as `ideas/stone-lighthouse.json`. Do not c
 - There are 20 layers of ground below `y = 0`, so cellars and tunnels can go down to `y = -18`. The islands of `skylands` are thinner.
 - Split the build into parts that make sense alone. Each part gets its own materials list.
 - `at` moves a whole part. Later steps and parts replace earlier ones.
+- A part called `Placed by hand` holds the blocks the person placed or removed in fly mode. Keep it last and leave it as it is unless asked.
 - `block` is one name, or a list to mix at random, like `["stone_bricks", "cobble"]`.
 - `tour` is optional. Without it there is one stop per part. A camera inside a room must be in empty space.
 - Use one `house` step for any building with a sloped roof, with every wing in its `boxes`. It works out where walls, floors, stairs and roofs meet. Wings made of separate `room` or `roof` steps cut into each other.

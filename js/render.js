@@ -12,8 +12,10 @@
   const CREASE = [0.52, 0.7, 0.85, 1];
   const facing = (axis, dir) => (axis === 1 ? (dir > 0 ? 1 : 0.56) : axis === 0 ? 0.78 : 0.88);
 
+  const CHUNK = 16; // the world is drawn in columns this wide, so changing one block only redraws the columns near it
+
   class Corners {
-    constructor() { this.data = new Float32Array(1 << 18); this.used = 0; }
+    constructor(size = 1 << 18) { this.data = new Float32Array(size); this.used = 0; }
     quad(points, uvs, layer, sky, sun, glow, from) {
       if (this.used + SIZE * 4 > this.data.length) {
         if (this.data.length >= MOST) throw new Error('This idea has too much detail to draw. Try a smaller build.');
@@ -31,24 +33,9 @@
     }
   }
 
-  // view.only shows the land and one part, and view.bare hides the land too. view.top hides everything above that height.
-  function mesh(world, view) {
-    const { w, h, d, ox, oy, oz, owner } = world, all = blocks.all();
-    const cells = world.cells.slice(), layer = w * d;
-    const only = view.only === null || view.only === undefined ? 0 : view.only + 1;
-    const cut = view.top === null || view.top === undefined ? h : view.top + oy + 1;
-    let highest = 0;
-    for (let i = 0; i < cells.length; i++) {
-      if (!cells[i]) continue;
-      const Y = Math.floor(i / layer);
-      if ((only && owner[i] !== only && (owner[i] || view.bare)) || Y >= cut) cells[i] = 0;
-      else highest = Y;
-    }
-    const opaque = all.map((b) => (b.opaque ? 1 : 0));
-    const at = (X, Y, Z) => (X < 0 || Y < 0 || Z < 0 || X >= w || Y >= h || Z >= d ? 0 : cells[X + w * (Z + d * Y)]);
-
-    // Light from lanterns spreads outwards and loses one step per block.
-    const light = new Uint8Array(cells.length), queue = [];
+  // Light from lanterns spreads outwards and loses one step per block.
+  function spreadLight({ cells, opaque, all, world: { w, h, d } }) {
+    const layer = w * d, light = new Uint8Array(cells.length), queue = [];
     for (let i = 0; i < cells.length; i++) if (cells[i] && all[cells[i]].light) { light[i] = all[cells[i]].light; queue.push(i); }
     for (let n = 0; n < queue.length; n++) {
       const i = queue[n], next = light[i] - 1;
@@ -59,6 +46,32 @@
       spread(Z > 0, i - w); spread(Z < d - 1, i + w);
       spread(Y > 0, i - layer); spread(Y < h - 1, i + layer);
     }
+    return light;
+  }
+
+  // Works out which blocks are shown and how far light spreads. Kept by the renderer, so one changed block is quick to redraw.
+  // view.only shows the land and one part, and view.bare hides the land too. view.top hides everything above that height.
+  function prepare(world, view) {
+    const { w, h, d, oy, owner } = world, all = blocks.all();
+    const cells = world.cells.slice(), layer = w * d;
+    const only = view.only === null || view.only === undefined ? 0 : view.only + 1;
+    const cut = view.top === null || view.top === undefined ? h : view.top + oy + 1;
+    let highest = 0;
+    for (let i = 0; i < cells.length; i++) {
+      if (!cells[i]) continue;
+      const Y = Math.floor(i / layer);
+      if ((only && owner[i] !== only && (owner[i] || view.bare)) || Y >= cut) cells[i] = 0;
+      else highest = Y;
+    }
+    const ctx = { world, view, cells, highest, all, opaque: all.map((b) => (b.opaque ? 1 : 0)) };
+    ctx.light = spreadLight(ctx);
+    return ctx;
+  }
+
+  // Turns the blocks in columns x0 to x1 and z0 to z1 (counted from the world's corner) into triangles.
+  function mesh({ world, cells, light, highest, all, opaque }, x0, x1, z0, z1) {
+    const { w, h, d, ox, oy, oz } = world;
+    const at = (X, Y, Z) => (X < 0 || Y < 0 || Z < 0 || X >= w || Y >= h || Z >= d ? 0 : cells[X + w * (Z + d * Y)]);
     const glowAt = (X, Y, Z) => (X < 0 || Y < 0 || Z < 0 || X >= w || Y >= h || Z >= d ? 0 : (light[X + w * (Z + d * Y)] / 14) ** 1.6);
 
     // Walks from a point towards the sun. Returns 1 if nothing is in the way.
@@ -73,7 +86,7 @@
       return 1;
     };
 
-    const solid = new Corners(), clear = new Corners();
+    const solid = new Corners(1 << 14), clear = new Corners(1 << 12);
     const uv = (axis, p) => (axis === 0 ? [p[2], 1 - p[1]] : axis === 1 ? [p[0], p[2]] : [p[0], 1 - p[1]]);
     const out = (X, Y, Z, p) => [X + p[0] - ox, Y + p[1] - oy, Z + p[2] - oz];
 
@@ -98,7 +111,7 @@
       return [x1, y1, z1, x2, y2, z2, texture];
     };
 
-    for (let Y = 0; Y <= highest; Y++) for (let Z = 0; Z < d; Z++) for (let X = 0; X < w; X++) {
+    for (let Y = 0; Y <= highest; Y++) for (let Z = z0; Z <= z1; Z++) for (let X = x0; X <= x1; X++) {
       const cell = cells[X + w * (Z + d * Y)];
       if (!cell) continue;
       const b = all[cell];
@@ -169,14 +182,14 @@
     void main(){ gl_Position = m*vec4(p,1.); t = vec3(uv,l.x); v = l.yzw; far = distance(p,eye); }`;
   const BLOCK_FS = `#version 300 es
     precision highp float; precision highp sampler2DArray;
-    in vec3 t; in vec3 v; in float far; uniform sampler2DArray tex; uniform float night, cut, haze; out vec4 o;${SKY_TONES}
+    in vec3 t; in vec3 v; in float far; uniform sampler2DArray tex; uniform float night, cut, haze, fade; out vec4 o;${SKY_TONES}
     void main(){
       vec4 c = texture(tex,t); if (c.a < cut) discard;
       vec3 day = vec3(.56,.62,.72)*v.x + vec3(.82,.74,.58)*v.y;
       vec3 dark = vec3(.12,.15,.27)*v.x + vec3(.10,.13,.22)*v.y;
       vec3 light = mix(day,dark,night) + vec3(1.,.74,.42)*v.z*mix(.22,1.15,night);
       vec3 fog = mix(DAY_LOW,NIGHT_LOW,night);
-      o = vec4(mix(c.rgb*light, fog, smoothstep(haze,haze*2.6,far)*.85), c.a);
+      o = vec4(mix(c.rgb*light, fog, smoothstep(haze,haze*2.6,far)*.85), c.a*fade);
     }`;
   const SKY_VS = `#version 300 es
     uniform vec3 f, r, u; out vec3 dir;
@@ -222,18 +235,8 @@
       this.empty = gl.createVertexArray();
       this.indexBuffer = gl.createBuffer();
       this.indexed = 0;
-      this.layers = ['solid', 'clear'].map(() => {
-        const vao = gl.createVertexArray(), buffer = gl.createBuffer();
-        gl.bindVertexArray(vao);
-        gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-        [[0, 3, 0], [1, 2, 3], [2, 4, 5]].forEach(([slot, count, offset]) => {
-          gl.enableVertexAttribArray(slot);
-          gl.vertexAttribPointer(slot, count, gl.FLOAT, false, SIZE * 4, offset * 4);
-        });
-        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.indexBuffer);
-        gl.bindVertexArray(null);
-        return { vao, buffer, quads: 0 };
-      });
+      this.chunks = [];
+      this.ghost = this.makeChunk().layers[0];
       this.loadTextures();
       gl.enable(gl.DEPTH_TEST);
       gl.enable(gl.CULL_FACE);
@@ -268,23 +271,107 @@
       gl.texParameteri(target, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     }
 
-    setWorld(world, view = {}) {
-      const { gl } = this, built = mesh(world, view);
-      this.haze = Math.hypot(world.w, world.d) * 1.2; // bigger worlds are seen from further away
-      [built.solid, built.clear].forEach((corners, i) => {
-        gl.bindBuffer(gl.ARRAY_BUFFER, this.layers[i].buffer);
-        gl.bufferData(gl.ARRAY_BUFFER, corners.data.subarray(0, corners.used), gl.STATIC_DRAW);
-        this.layers[i].quads = corners.used / (SIZE * 4);
-      });
-      const most = Math.max(...this.layers.map((l) => l.quads));
-      if (most > this.indexed) {
-        const index = new Uint32Array(most * 6);
-        for (let q = 0; q < most; q++) index.set([0, 1, 2, 0, 2, 3].map((k) => q * 4 + k), q * 6);
-        gl.bindVertexArray(null);
+    // One chunk holds two layers: solid blocks, and see-through ones drawn after them.
+    makeChunk() {
+      const { gl } = this;
+      return { floats: 0, layers: [0, 1].map(() => {
+        const vao = gl.createVertexArray(), buffer = gl.createBuffer();
+        gl.bindVertexArray(vao);
+        gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+        [[0, 3, 0], [1, 2, 3], [2, 4, 5]].forEach(([slot, count, offset]) => {
+          gl.enableVertexAttribArray(slot);
+          gl.vertexAttribPointer(slot, count, gl.FLOAT, false, SIZE * 4, offset * 4);
+        });
         gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.indexBuffer);
-        gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, index, gl.STATIC_DRAW);
-        this.indexed = most;
+        gl.bindVertexArray(null);
+        return { vao, buffer, quads: 0 };
+      }) };
+    }
+
+    // A see-through block at cell (x, y, z), showing where a block would go. Pass null to hide it.
+    preview(cell, name) {
+      const { gl } = this, corners = new Corners(1 << 10);
+      if (cell) {
+        const b = blocks.get(name), p0 = cell.map((v) => v - 0.002), size = 1.004;
+        for (const [axis, dir] of SIDES) {
+          const u = (axis + 1) % 3, v = (axis + 2) % 3, points = [], uvs = [], s = facing(axis, dir), lit = dir > 0 ? SUN[axis] : 0;
+          for (const [i, j] of dir > 0 ? CORNERS : CORNERS.slice().reverse()) {
+            const p = [0, 0, 0];
+            p[axis] = dir > 0 ? 1 : 0;
+            p[u] = i;
+            p[v] = j;
+            points.push(p.map((c, k) => p0[k] + c * size));
+            uvs.push(axis === 0 ? [p[2], 1 - p[1]] : axis === 1 ? [p[0], p[2]] : [p[0], 1 - p[1]]);
+          }
+          corners.quad(points, uvs, b.faces[axis === 1 ? (dir > 0 ? 0 : 2) : 1], [s, s, s, s], [lit, lit, lit, lit], 0.15, 0);
+        }
       }
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.ghost.buffer);
+      gl.bufferData(gl.ARRAY_BUFFER, corners.data.subarray(0, corners.used), gl.DYNAMIC_DRAW);
+      this.ghost.quads = corners.used / (SIZE * 4);
+      this.makeIndex(this.ghost.quads);
+    }
+
+    makeIndex(most) {
+      const { gl } = this;
+      if (most <= this.indexed) return;
+      const count = Math.max(most, this.indexed * 2), index = new Uint32Array(count * 6);
+      for (let q = 0; q < count; q++) index.set([0, 1, 2, 0, 2, 3].map((n) => q * 4 + n), q * 6);
+      gl.bindVertexArray(null);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.indexBuffer);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, index, gl.STATIC_DRAW);
+      this.indexed = count;
+    }
+
+    fillChunk(k) {
+      const { gl, ctx } = this, { w, d } = ctx.world, cx = k % this.across, cz = Math.floor(k / this.across), chunk = this.chunks[k];
+      const built = mesh(ctx, cx * CHUNK, Math.min(w, (cx + 1) * CHUNK) - 1, cz * CHUNK, Math.min(d, (cz + 1) * CHUNK) - 1);
+      this.floats += built.solid.used + built.clear.used - chunk.floats;
+      chunk.floats = built.solid.used + built.clear.used;
+      if (this.floats > MOST) throw new Error('This idea has too much detail to draw. Try a smaller build.');
+      [built.solid, built.clear].forEach((corners, i) => {
+        gl.bindBuffer(gl.ARRAY_BUFFER, chunk.layers[i].buffer);
+        gl.bufferData(gl.ARRAY_BUFFER, corners.data.subarray(0, corners.used), gl.STATIC_DRAW);
+        chunk.layers[i].quads = corners.used / (SIZE * 4);
+      });
+      this.makeIndex(Math.max(...chunk.layers.map((l) => l.quads)));
+    }
+
+    setWorld(world, view = {}) {
+      const { gl } = this;
+      this.ctx = prepare(world, view);
+      this.haze = Math.hypot(world.w, world.d) * 1.2; // bigger worlds are seen from further away
+      for (const chunk of this.chunks) for (const l of chunk.layers) { gl.deleteBuffer(l.buffer); gl.deleteVertexArray(l.vao); }
+      this.across = Math.ceil(world.w / CHUNK);
+      this.chunks = Array.from({ length: this.across * Math.ceil(world.d / CHUNK) }, () => this.makeChunk());
+      this.floats = 0;
+      this.chunks.forEach((c, k) => this.fillChunk(k));
+    }
+
+    // Redraws after the block at (x, y, z) changed in the world last given to setWorld. Only the chunks near it are redone.
+    update(world, x, y, z) {
+      const { ctx } = this, i = world.index(x, y, z);
+      if (i < 0) return;
+      if (!ctx || ctx.world !== world || (ctx.view.only ?? null) !== null || (ctx.view.top ?? null) !== null) { this.setWorld(world, ctx ? ctx.view : {}); return; }
+      const { w, h, d, ox, oy, oz } = world, X = x + ox, Y = y + oy, Z = z + oz, before = ctx.light, old = ctx.cells[i];
+      ctx.cells[i] = world.cells[i];
+      if (ctx.cells[i]) ctx.highest = Math.max(ctx.highest, Y);
+      // Light reaches at most 14 blocks, so it only needs working out again with a lantern that close.
+      let lit = ctx.all[old].light || ctx.all[ctx.cells[i]].light;
+      for (let j = Math.max(0, Y - 14); j <= Math.min(h - 1, Y + 14) && !lit; j++) for (let k = Math.max(0, Z - 14); k <= Math.min(d - 1, Z + 14) && !lit; k++) {
+        for (let m = Math.max(0, X - 14), row = w * (k + d * j); m <= Math.min(w - 1, X + 14); m++) if (ctx.all[ctx.cells[m + row]].light) { lit = true; break; }
+      }
+      if (lit) ctx.light = spreadLight(ctx);
+      // Its neighbours, and the shadow it casts away from the sun (towards -x and -z), may change too.
+      const box = [X - 24, X + 1, Z - 24, Z + 1];
+      for (let j = 0; lit && j < before.length; j++) {
+        if (before[j] === ctx.light[j]) continue;
+        const jx = j % w, jz = Math.floor(j / w) % d;
+        box[0] = Math.min(box[0], jx - 1); box[1] = Math.max(box[1], jx + 1); box[2] = Math.min(box[2], jz - 1); box[3] = Math.max(box[3], jz + 1);
+      }
+      const span = (a, b, size) => [Math.max(0, Math.floor(a / CHUNK)), Math.min(Math.ceil(size / CHUNK) - 1, Math.floor(b / CHUNK))];
+      const [ax, bx] = span(box[0], box[1], w), [az, bz] = span(box[2], box[3], d);
+      for (let cz = az; cz <= bz; cz++) for (let cx = ax; cx <= bx; cx++) this.fillChunk(cx + cz * this.across);
     }
 
     // Puts a glowing skin around groups of blocks. picked is the number of the group that stands out.
@@ -352,14 +439,28 @@
       gl.uniform3fv(spots.eye, eye);
       gl.uniform1f(spots.night, night);
       gl.uniform1f(spots.haze, this.haze || 160);
-      this.layers.forEach((layer, i) => {
-        if (!layer.quads) return;
+      gl.uniform1f(spots.fade, 1);
+      [0, 1].forEach((i) => {
         if (i) { gl.enable(gl.BLEND); gl.depthMask(false); }
         gl.uniform1f(spots.cut, i ? 0.02 : 0.4);
-        gl.bindVertexArray(layer.vao);
-        gl.drawElements(gl.TRIANGLES, layer.quads * 6, gl.UNSIGNED_INT, 0);
+        for (const chunk of this.chunks) {
+          const layer = chunk.layers[i];
+          if (!layer.quads) continue;
+          gl.bindVertexArray(layer.vao);
+          gl.drawElements(gl.TRIANGLES, layer.quads * 6, gl.UNSIGNED_INT, 0);
+        }
         if (i) { gl.disable(gl.BLEND); gl.depthMask(true); }
       });
+      if (this.ghost.quads) {
+        gl.enable(gl.BLEND);
+        gl.depthMask(false);
+        gl.uniform1f(spots.fade, 0.5);
+        gl.uniform1f(spots.cut, 0.02);
+        gl.bindVertexArray(this.ghost.vao);
+        gl.drawElements(gl.TRIANGLES, this.ghost.quads * 6, gl.UNSIGNED_INT, 0);
+        gl.disable(gl.BLEND);
+        gl.depthMask(true);
+      }
       // Drawn twice: faintly through whatever is in front, then bright where it can be seen.
       if (marks && this.marks.points) {
         const { program: glow, spots: at } = this.markProgram;

@@ -11,6 +11,7 @@ Describe a build to any AI and see it in 3D, in your browser. There is nothing t
 - **World first, then the build**: pick one of 29 ready-made worlds in 5 packs, from meadows and fjords to floating islands and a volcano, or have an AI copy yours from a screenshot
 - **AI Eyes**, which measures each build, marks the mistakes in red and tells the AI how to fix them
 - Walk-around 3D view with day, night and a layer-by-layer slider
+- **Fly and build**: fly through the world and place blocks by hand, with a hotbar and a searchable picker of every block
 - A video tour of every build
 - Separate parts, each with its own materials list and block counts
 - A library of your ideas with search, newest first
@@ -61,6 +62,24 @@ Use the copy button on the chat's code block when you copy an answer. Small slip
 
 For a change, the AI only sends back the parts that change, and the rest of your build stays as it is. On big builds such as the spruce treehouse, you also tick which parts the AI gets to see in full, which keeps the prompt short enough for free chats.
 
+**By hand**
+
+Press **Fly and build** (or **F**). Move the mouse to look around, with no button held. Press **Esc** to get the mouse back, and click the view to take it again. You hold the chosen block in the corner of the view, and a see-through copy shows where it will go. With nothing in reach, it goes a few blocks ahead in mid-air.
+
+| Key | Does |
+| --- | --- |
+| W A S D | Move |
+| Space / Shift | Up / down |
+| Q (hold) | Go faster |
+| Left click | Place the block in your hand |
+| Right click, or Alt + click | Remove a block |
+| Middle click | Put the block you look at in your hand |
+| 1 to 9, or the wheel | Pick a hotbar slot |
+| E | Show every block, with a search box |
+| F | Stop flying |
+
+What you place is saved as one part called **Placed by hand**, so it has a materials list and an AI that changes the build can see it.
+
 **With a coding agent**
 
 1. Open this folder in your agent and ask, for example, "Build me a lighthouse". It reads `AGENTS.md` and writes a file in `ideas/`.
@@ -78,7 +97,7 @@ Try it with `ideas/lakeside-cabin.json`.
 
 ## Under the hood
 
-About 5,300 lines of plain JavaScript with no dependencies and no build step, and a WebGL 2 renderer written for this project.
+About 6,000 lines of plain JavaScript with no dependencies and no build step, and a WebGL 2 renderer written for this project.
 
 ```mermaid
 flowchart LR
@@ -99,7 +118,8 @@ flowchart LR
 | Content security policy | The page blocks inline scripts and all network connections, so even a bug could not easily send data out | `index.html` |
 | Denial of service | Every build has a work limit, so a tiny file cannot freeze or crash the browser | `js/world.js` |
 | Graph search | Connected components and breadth-first search on a 3D grid | `js/inspect.js` |
-| Graphics | Own meshing with hidden faces removed, soft corner shadows, sunlight, texture arrays and shaders | `js/render.js` |
+| Graphics | Own meshing with hidden faces removed, soft corner shadows, sunlight, texture arrays and shaders. The world is drawn in 16-block columns, so placing a block only redraws the columns near it | `js/render.js` |
+| Building by hand | Picking the block under the crosshair by stepping a ray through the grid, and keeping edits as one part of the idea | `js/features/fly.js`, `js/features/inventory.js` |
 | Describing land to an AI | The biggest level rectangles on a height map, found in one pass with a stack, plus a small table of heights | `js/worlds.js` |
 | Working with AI models | Prompts generated from the code, small edits instead of whole files, and feedback from measurements | `js/prompt.js`, `js/change.js` |
 | Extending it | Blocks, steps, landscapes and panels are lists that new files add to | `js/core.js` |
