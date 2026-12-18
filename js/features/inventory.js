@@ -16,9 +16,10 @@
   // Decides whether a block shows up for what was typed in the search box.
   // block has name (like "dark_planks") and label (like "Dark planks"). words is the search in lower case, split on spaces.
   function blockMatches(block, words) {
-    // Every word must be found, in the label or the name, so "dark plank" narrows down and "red_sand" works too.
-    const text = `${block.label} ${block.name}`.toLowerCase();
-    return words.every((word) => text.includes(word));
+    // Every word must start a word of the label or the name, so "dark plank" narrows down, "lan" finds lanterns
+    // but not planks, and "red_sand" works too.
+    const starts = `${block.label} ${block.name}`.toLowerCase().split(/\s+/);
+    return words.every((word) => starts.some((start) => start.startsWith(word)));
   }
 
   // A picture of one texture, for the faces of the block in your hand.
